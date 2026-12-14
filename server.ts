@@ -26,6 +26,7 @@ import { governanceAgentHandler } from './backend/governanceAgent';
 import { communityAssistantHandler } from './backend/communityAssistant';
 import { createAgentActionsRouter } from './backend/governanceActions';
 import { createNotificationRouter, startNotificationJobs } from './backend/notificationPush';
+import { createMerchantAgentRouter } from './backend/merchantAgent';
 
 dotenv.config();
 
@@ -809,6 +810,8 @@ app.use(
 
 // Modul Komunitas: Asisten Belanja untuk Sub-Admin Utama & Sub-Admin Produk (agen AI, hanya baca).
 app.post('/api/community/assistant/chat', communityAssistantHandler);
+// Asisten Agentic AI merchant: baca data toko sendiri + usulan perubahan produk yang diterapkan merchant.
+app.use('/api/merchant/agent', createMerchantAgentRouter());
 
 // 4b.3 Check Transaction Status
 app.post('/api/duitku/check-status', async (req, res) => {

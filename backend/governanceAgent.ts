@@ -465,7 +465,7 @@ function sanitizeHistory(raw: unknown): ChatMessage[] {
 }
 
 let client: GoogleGenAI | null = null;
-const getClient = () => {
+export const getGeminiClient = () => {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) return null;
   if (!client) client = new GoogleGenAI({ apiKey });
@@ -478,7 +478,7 @@ export async function runAgent(
   history: ChatMessage[],
   language: 'id' | 'en'
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const ai = getClient();
+  const ai = getGeminiClient();
   if (!ai) return { status: 503, body: { success: false, code: 'agent_not_configured', message: 'Asisten AI belum dikonfigurasi di server.' } };
   const model = (process.env.GEMINI_MODEL || 'gemini-3.5-flash').trim();
 

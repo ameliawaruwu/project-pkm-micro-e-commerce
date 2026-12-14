@@ -2222,6 +2222,7 @@ export default function App() {
               onLogout={handleLogout}
               onNavigateAuth={() => setAuthView('login')}
               onShowToast={addToast}
+              onAgentDataChanged={() => loadData(currentStore.id)}
               onNotificationNavigate={(link, storeId) => {
                 const tabs: MerchantTab[] = ['beranda', 'produk', 'pesanan', 'layout', 'domain', 'pembayaran', 'pengiriman', 'pengaturan', 'profil', 'integrasi', 'pesan', 'voucher', 'tiket', 'komunitas'];
                 if (!tabs.includes(link as MerchantTab)) return;
