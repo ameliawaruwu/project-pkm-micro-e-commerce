@@ -5,7 +5,7 @@
 >  
 > ⚠️ **CATATAN MIGRASI RESMI:** Seluruh pembaruan dan rilis telah dialihkan sepenuhnya ke **LapakQ** (`lapakq.com`). Jangan lagi mengarahkan rilis publik ke domain Kroomify lama. Repositori kode utama adalah `origin` (`project-pkm-micro-e-commerce`).
 >
-> 🚚 **SUMBER DEPLOY = `origin/main`:** Pipeline panel menarik kode dari **`origin`** (`project-pkm-micro-e-commerce`, branch `main`), terverifikasi dari log pipeline 2026-12-16. Remote **`panel`** (`project-micro-cms-`) hanya cermin dan disamakan oleh pemilik saat deploy. Lihat [Aturan Alur Branch](#-aturan-alur-branch--kendali-deploy-wajib-untuk-semua-anggota-tim--agent).
+> 🚚 **SUMBER DEPLOY = `origin/main`:** Pipeline panel menarik kode dari **`origin`** (`project-pkm-micro-e-commerce`, branch `main`), terverifikasi dari log pipeline 2026-12-16. Repo lama `project-micro-cms-` sudah **diarsipkan** (2026-12-16; semua branch-nya disalin ke `origin`) dan tidak dipakai lagi. Lihat [Aturan Alur Branch](#-aturan-alur-branch--kendali-deploy-wajib-untuk-semua-anggota-tim--agent).
 
 ---
 
@@ -16,10 +16,10 @@
 
 1. **Semua branch fitur masuk ke `origin/main` terlebih dahulu.** Kerjakan di branch sendiri (mis. `admin-komunitas`, `super-admin`), sinkronkan dengan `origin/main` terbaru, lalu gabungkan ke **`origin/main`** (repo `project-pkm-micro-e-commerce`).
 2. **Remote `panel` (`project-micro-cms-`) dan Kroombox Panel hanya dikendalikan oleh pemilik (Amelia).** Anggota tim dan AI agent **DILARANG**:
-   - `git push panel ...` (branch apa pun, terutama `main`);
+   - push ke repo lama `project-micro-cms-` (sudah diarsipkan, read-only);
    - menjalankan pipeline/deploy (`kroombox_run_cicd_pipeline`, redeploy, restart PM2, rollback rilis) atau mengubah env di panel.
 3. **Migrasi Supabase** di `supabase/migrations/` hanya diterapkan oleh pemilik. Sebutkan file migrasi baru saat mengabarkan bahwa branch sudah masuk ke `origin/main`.
-4. **Urutan rilis (dijalankan pemilik):** terapkan migrasi → samakan `panel/main` dengan `origin/main` → jalankan pipeline → smoke test.
+4. **Urutan rilis (dijalankan pemilik):** terapkan migrasi → jalankan pipeline (menarik `origin/main`) → smoke test.
 5. AI agent yang dipakai anggota tim: berhenti setelah push ke `origin` (branch sendiri / `main`), lalu laporkan. Agent milik pemilik pun hanya men-deploy atas perintah eksplisit (Invarian #3).
 
 ---
@@ -65,7 +65,7 @@
 | **Direktori Proyek di NAS** | `/volume1/web/www/KOLABPANEL_USERS/akun@kroombox.com/Micro_CMS_Kromify` | Root working directory aplikasi |
 | **Domain Utama CMS** | `https://lapakq.com` | Dashboard admin & merchant login (Produksi) |
 | **Subdomain Toko Merchant** | `https://<slug>.lapakq.com` | Storefront publik langsung tanpa login CMS |
-| **Repo GitHub yang Ditarik NAS** | `https://github.com/ameliawaruwu/project-pkm-micro-e-commerce.git` (branch `main`, remote `origin`) | Cermin: `project-micro-cms-` (remote `panel`), disamakan **hanya oleh pemilik** saat deploy |
+| **Repo GitHub yang Ditarik NAS** | `https://github.com/ameliawaruwu/project-pkm-micro-e-commerce.git` (branch `main`, remote `origin`) | Satu-satunya repo. `project-micro-cms-` (dulu remote `panel`) sudah diarsipkan |
 | **Webroot lapakq.com** | Snapshot **rilis** panel (bukan langsung `dist/`) | Situs live hanya berganti saat rilis baru dibuat oleh pipeline CI/CD (`kroombox_run_cicd_pipeline`) |
 | **Backend Express Daemon** | PM2 Process: `micro_cms_kromify-api` (runtime port `5058` menurut `kroombox_get_site_details`) | Runtime Node.js untuk API dan deploy controller. Nama lama `kroomify-api`/`5055` sudah tidak berlaku |
 | **Gateway Reverse Proxy** | Nginx DSM (Port `8080`) | Meneruskan traffic publik ke webroot rilis atau port backend |
@@ -152,13 +152,11 @@ sequenceDiagram
     autonumber
     actor Dev as Developer / AI Agent (Windows)
     participant Origin as GitHub origin (project-pkm-micro-e-commerce)
-    participant Panel as GitHub panel (project-micro-cms-)
     participant MCP as kroomboxpanel-mcp
     participant NAS as Synology NAS (KolabPanel)
 
     Note over Dev: 1. Edit kode di Windows, uji lokal (npm run dev, npx tsc --noEmit)
     Dev->>Origin: git push origin main
-    Dev->>Panel: git push panel main
     Dev->>MCP: kroombox_run_cicd_pipeline(site_id)
     MCP->>NAS: source (git pull) -> install -> build -> cascade -> reload -> health
     NAS-->>MCP: rilis baru diaktifkan (live=true)
@@ -172,18 +170,16 @@ sequenceDiagram
 
 > ⚠️ Jangan memakai alur lama (`npm run build` manual lalu `cp dist/* .../engine/dist` dan `pm2 restart kroomify-api`). Build manual **tidak** mengubah situs live karena lapakq.com disajikan dari snapshot rilis, folder engine tidak bisa diakses dari terminal panel, dan nama proses PM2 sudah berubah.
 
-### Langkah 1: Uji Lokal, Commit & Push ke Kedua Remote
+### Langkah 1: Uji Lokal, Commit & Push ke Origin
 > Langkah 1–7 di bagian ini hanya dijalankan oleh pemilik proyek (lihat Aturan Alur Branch). Anggota tim cukup push ke `origin`.
 
 ```powershell
 npx tsc --noEmit
 git push origin main
-git push panel main   # cermin, hanya pemilik
 ```
-Pastikan kedua remote menunjuk commit yang sama:
+Pastikan `origin/main` sudah berisi commit yang mau dirilis:
 ```powershell
 git ls-remote origin refs/heads/main
-git ls-remote panel refs/heads/main
 ```
 
 ### Langkah 2: (Opsional) Cek Status Git di NAS

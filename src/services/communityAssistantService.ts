@@ -64,10 +64,17 @@ export function assistantErrorText(err: unknown, isEn: boolean): string {
     forbidden: ['Asisten Belanja hanya untuk Sub-Admin Utama dan Sub-Admin Produk.', 'The Shopping Assistant is only for General and Product Admins.'],
     rate_limited: ['Terlalu banyak pertanyaan. Coba lagi sebentar lagi.', 'Too many questions. Please try again shortly.'],
     invalid_input: ['Pertanyaan kosong.', 'The question is empty.'],
-    agent_not_configured: ['Asisten AI belum dikonfigurasi di server (GEMINI_API_KEY).', 'The AI assistant is not configured on the server (GEMINI_API_KEY).'],
+    agent_not_configured: ['Asisten AI belum dikonfigurasi di server. Hubungi pengelola LapakQ.', 'The AI assistant is not configured on the server. Please contact the LapakQ team.'],
     agent_error: ['Asisten AI sedang tidak dapat dihubungi.', 'The AI assistant is currently unreachable.'],
+    agent_timeout: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
+    agent_quota: ['Kuota harian Asisten AI sudah habis. Coba lagi nanti atau hubungi pengelola LapakQ.', 'The AI assistant has reached its daily quota. Try again later or contact the LapakQ team.'],
     agent_no_answer: ['Asisten tidak menghasilkan jawaban.', 'The assistant produced no answer.'],
     http_401: ['Sesi login berakhir. Silakan masuk kembali.', 'Your session expired. Please sign in again.'],
+    http_429: ['Terlalu banyak permintaan. Coba lagi sebentar lagi.', 'Too many requests. Please try again shortly.'],
+    http_502: ['Server sedang sibuk atau dimuat ulang. Coba lagi sebentar lagi.', 'The server is busy or restarting. Please try again shortly.'],
+    http_503: ['Server sedang sibuk atau dimuat ulang. Coba lagi sebentar lagi.', 'The server is busy or restarting. Please try again shortly.'],
+    http_504: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
+    http_524: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
     http_404: ['Layanan Asisten Belanja belum tersedia di server.', 'The Shopping Assistant service is not available on the server yet.'],
   };
   const hit = map[code];
