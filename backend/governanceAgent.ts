@@ -36,6 +36,7 @@ import {
   type ProposalAction,
 } from './governanceController';
 import { prepareDirectAction, type DirectActionPreview } from './governanceActions';
+import { agentRoundConfig, isAgentTimeout, withTransientRetry, isQuotaExceeded, FINAL_ROUND_NOTE } from './agentBudget';
 
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 12;
@@ -486,18 +487,25 @@ export async function runAgent(
   const outputs: AgentOutputs = { proposals: [], actions: [], reports: [] };
   const extra = () => ({ toolCalls: trace, proposals: outputs.proposals, actions: outputs.actions, reports: outputs.reports });
 
+  const startedAt = Date.now();
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const resp = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: systemPrompt(scope, language),
-          temperature: 0.2,
-          tools: round < MAX_TOOL_ROUNDS ? [{ functionDeclarations: toolsFor(scope) }] : undefined,
-        },
+      let final = false;
+      const resp = await withTransientRetry(startedAt, () => {
+        const r = agentRoundConfig(startedAt, round, MAX_TOOL_ROUNDS, toolsFor(scope));
+        final = r.final;
+        const config = r.config;
+        return ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: systemPrompt(scope, language) + (final ? `\n${FINAL_ROUND_NOTE}` : ''),
+            temperature: 0.2,
+            ...config,
+          },
+        });
       });
-      const calls = resp.functionCalls || [];
+      const calls = final ? [] : resp.functionCalls || [];
       if (!calls.length) {
         const reply = (resp.text || '').trim();
         return {
@@ -528,8 +536,13 @@ export async function runAgent(
     }
     return { status: 502, body: { success: false, code: 'agent_no_answer', message: 'Asisten tidak menghasilkan jawaban.', ...extra() } };
   } catch (err: any) {
-    console.error('[governance agent] error:', err?.message);
-    return { status: 502, body: { success: false, code: 'agent_error', message: 'Asisten AI sedang tidak dapat dihubungi.', ...extra() } };
+    const timeout = isAgentTimeout(err);
+    const quota = !timeout && isQuotaExceeded(err);
+    console.error(`[governance agent] ${timeout ? 'timeout' : quota ? 'quota' : 'error'} setelah ${Date.now() - startedAt} ms:`, quota ? 'kuota Gemini habis (429)' : err?.message);
+    if (quota) return { status: 429, body: { success: false, code: 'agent_quota', message: 'Kuota harian Asisten AI sudah habis.', ...extra() } };
+    return timeout
+      ? { status: 504, body: { success: false, code: 'agent_timeout', message: 'Asisten AI terlalu lama menjawab.', ...extra() } }
+      : { status: 502, body: { success: false, code: 'agent_error', message: 'Asisten AI sedang tidak dapat dihubungi.', ...extra() } };
   }
 }
 

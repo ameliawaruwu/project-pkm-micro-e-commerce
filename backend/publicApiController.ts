@@ -9,6 +9,12 @@ export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
 });
 
+// Koneksi idle yang diputus pooler (mis. ETIMEDOUT) memicu 'error' di Pool; tanpa listener, proses Node mati
+// dan semua request yang sedang berjalan (termasuk asisten AI) putus. Pool akan membuat koneksi baru sendiri.
+pool.on('error', (err) => {
+  console.error('[pg pool] koneksi idle error:', err?.message);
+});
+
 // Supabase fallback client (strictly from environment variables without hardcoded secrets)
 const supabaseUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
 const supabaseKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();

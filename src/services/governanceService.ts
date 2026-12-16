@@ -42,6 +42,8 @@ export function governanceErrorText(err: unknown, isEn: boolean): string {
     rate_limited: ['Terlalu banyak permintaan. Coba lagi sebentar lagi.', 'Too many requests. Please try again shortly.'],
     agent_not_configured: ['Asisten AI belum dikonfigurasi di server (GEMINI_API_KEY).', 'The AI assistant is not configured on the server (GEMINI_API_KEY).'],
     agent_error: ['Asisten AI sedang tidak dapat dihubungi.', 'The AI assistant is currently unreachable.'],
+    agent_timeout: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
+    agent_quota: ['Kuota harian Asisten AI sudah habis. Coba lagi nanti atau hubungi pengelola LapakQ.', 'The AI assistant has reached its daily quota. Try again later or contact the LapakQ team.'],
     agent_no_answer: ['Asisten tidak menghasilkan jawaban.', 'The assistant produced no answer.'],
     execution_error: ['Tindakan gagal dijalankan. Keputusan dicatat sebagai gagal.', 'The action failed. The decision was logged as failed.'],
     http_401: ['Sesi login berakhir. Silakan masuk kembali.', 'Your session expired. Please sign in again.'],

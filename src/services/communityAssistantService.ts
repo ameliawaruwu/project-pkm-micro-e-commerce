@@ -66,6 +66,8 @@ export function assistantErrorText(err: unknown, isEn: boolean): string {
     invalid_input: ['Pertanyaan kosong.', 'The question is empty.'],
     agent_not_configured: ['Asisten AI belum dikonfigurasi di server. Hubungi pengelola LapakQ.', 'The AI assistant is not configured on the server. Please contact the LapakQ team.'],
     agent_error: ['Asisten AI sedang tidak dapat dihubungi.', 'The AI assistant is currently unreachable.'],
+    agent_timeout: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
+    agent_quota: ['Kuota harian Asisten AI sudah habis. Coba lagi nanti atau hubungi pengelola LapakQ.', 'The AI assistant has reached its daily quota. Try again later or contact the LapakQ team.'],
     agent_no_answer: ['Asisten tidak menghasilkan jawaban.', 'The assistant produced no answer.'],
     http_401: ['Sesi login berakhir. Silakan masuk kembali.', 'Your session expired. Please sign in again.'],
     http_404: ['Layanan Asisten Belanja belum tersedia di server.', 'The Shopping Assistant service is not available on the server yet.'],
