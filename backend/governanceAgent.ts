@@ -539,7 +539,7 @@ export async function runAgent(
     const timeout = isAgentTimeout(err);
     const quota = !timeout && isQuotaExceeded(err);
     console.error(`[governance agent] ${timeout ? 'timeout' : quota ? 'quota' : 'error'} setelah ${Date.now() - startedAt} ms:`, quota ? 'kuota Gemini habis (429)' : err?.message);
-    if (quota) return { status: 429, body: { success: false, code: 'agent_quota', message: 'Kuota harian Asisten AI sudah habis.', ...extra() } };
+    if (quota) return { status: 503, body: { success: false, code: 'agent_quota', message: 'Kuota harian Asisten AI sudah habis.', ...extra() } };
     return timeout
       ? { status: 504, body: { success: false, code: 'agent_timeout', message: 'Asisten AI terlalu lama menjawab.', ...extra() } }
       : { status: 502, body: { success: false, code: 'agent_error', message: 'Asisten AI sedang tidak dapat dihubungi.', ...extra() } };

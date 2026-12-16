@@ -672,7 +672,7 @@ export async function communityAssistantHandler(req: Request, res: Response) {
     const quota = !timeout && isQuotaExceeded(err);
     const kind = timeout ? 'timeout' : quota ? 'quota' : 'error';
     console.error(`[community assistant] ${kind} setelah ${Date.now() - startedAt} ms:`, quota ? 'kuota Gemini habis (429)' : err?.message);
-    return res.status(timeout ? 504 : quota ? 429 : 502).json({
+    return res.status(timeout ? 504 : quota ? 503 : 502).json({
       success: false,
       code: timeout ? 'agent_timeout' : quota ? 'agent_quota' : 'agent_error',
       message: timeout ? 'Asisten AI terlalu lama menjawab.' : quota ? 'Kuota harian Asisten AI sudah habis.' : 'Asisten AI sedang tidak dapat dihubungi.',
