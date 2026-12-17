@@ -46,7 +46,6 @@ import { AdminTicketsTab } from './tabs/AdminTicketsTab';
 import { AdminCommunityMembersTab } from './tabs/AdminCommunityMembersTab';
 import { AdminApprovalQueueTab } from './tabs/AdminApprovalQueueTab';
 import { AdminAuditLogTab } from './tabs/AdminAuditLogTab';
-import { AdminAnalyticsTab } from './tabs/AdminAnalyticsTab';
 import { AdminCurationTab } from './tabs/AdminCurationTab';
 import { AdminShoppingAssistantTab } from './tabs/AdminShoppingAssistantTab';
 import { ShoppingAssistantPanel } from './components/ShoppingAssistantPanel';
@@ -770,10 +769,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               isSubAdminProduk={isSubAdminProduk}
               communityName={loggedInUser?.communityName}
             />
-          )}
-
-          {activeTab === 'overview' && !isSubAdmin && (
-            <AdminAnalyticsTab embedded isEn={isEn} isSubAdmin={isSubAdmin} communityName={loggedInUser?.communityName} />
           )}
 
           {activeTab === 'approvals' && !isSubAdmin && (

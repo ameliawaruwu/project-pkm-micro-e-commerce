@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, RefreshCw, Loader2, TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { LayoutDashboard, RefreshCw, Loader2, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { governanceService, governanceErrorText, AnalyticsData, TrendPoint } from '../../../services/governanceService';
 import { formatRupiah } from '../../../utils/formatters';
 import { GovernanceAnomalyPanel } from '../components/GovernanceAnomalyPanel';
@@ -8,8 +8,15 @@ interface Props {
   isEn: boolean;
   isSubAdmin: boolean;
   communityName?: string;
-  /** Ditampilkan sebagai bagian Dashboard (judul bagian, bukan judul halaman). */
-  embedded?: boolean;
+  /** Judul & sub-judul halaman Dashboard; filter periode tampil di sebelahnya. */
+  title?: string;
+  subtitle?: string;
+  /** Konten tepat di bawah judul (mis. banner permintaan domain). */
+  banner?: React.ReactNode;
+  /** Kartu KPI keempat (mis. antrean payout); bila kosong tampil rasio pembatalan. */
+  extraKpi?: React.ReactNode;
+  /** Panel di samping peringatan dini (mis. pencairan terbaru). */
+  aside?: React.ReactNode;
 }
 
 const compactRp = (v: number, isEn: boolean) => {
@@ -103,7 +110,7 @@ const Delta: React.FC<{ cur: number; prev: number; isEn: boolean }> = ({ cur, pr
   );
 };
 
-export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, communityName, embedded = false }) => {
+export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, communityName, title, subtitle, banner, extraKpi, aside }) => {
   const [days, setDays] = useState(30);
   const [bucket, setBucket] = useState<'week' | 'month'>('week');
   const [data, setData] = useState<AnalyticsData | null>(null);
@@ -147,31 +154,21 @@ export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, community
 
   return (
     <div className="space-y-4">
-      <div
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-          embedded ? 'pt-4 mt-2 border-t border-[#E5E0DD]' : 'pb-3 border-b border-[#E5E0DD]'
-        }`}
-      >
+      <div className="pb-3 border-b border-[#E5E0DD] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          {embedded ? (
-            <h2 className="text-base font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[#66000E]" />
-              <span>{isEn ? 'Ecosystem Analytics' : 'Analitik Ekosistem'}</span>
-            </h2>
-          ) : (
-            <h1 className="text-lg sm:text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2.5">
-              <BarChart3 className="w-5 h-5 text-[#66000E]" />
-              <span>{isEn ? 'Ecosystem Analytics' : 'Analitik Ekosistem'}</span>
-            </h1>
-          )}
+          <h1 className="text-lg sm:text-xl font-semibold text-[#1F1F1F] tracking-tight flex items-center gap-2.5">
+            <LayoutDashboard className="w-5 h-5 text-[#66000E]" />
+            <span>{title || (isEn ? 'Ecosystem Analytics' : 'Analitik Ekosistem')}</span>
+          </h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            {isSubAdmin
-              ? isEn
-                ? `Trends, payments, and early warnings for ${communityName || 'your community'}.`
-                : `Tren, pembayaran, dan peringatan dini untuk ${communityName || 'komunitas Anda'}.`
-              : isEn
-              ? 'Platform-wide trends, community comparison, payment reconciliation, and early warnings.'
-              : 'Tren seluruh platform, perbandingan komunitas, rekonsiliasi pembayaran, dan peringatan dini.'}
+            {subtitle ||
+              (isSubAdmin
+                ? isEn
+                  ? `Trends, payments, and early warnings for ${communityName || 'your community'}.`
+                  : `Tren, pembayaran, dan peringatan dini untuk ${communityName || 'komunitas Anda'}.`
+                : isEn
+                ? 'Platform-wide trends, community comparison, payment reconciliation, and early warnings.'
+                : 'Tren seluruh platform, perbandingan komunitas, rekonsiliasi pembayaran, dan peringatan dini.')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -200,6 +197,8 @@ export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, community
         </div>
       </div>
 
+      {banner}
+
       {error && <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg p-3">{error}</div>}
       {!data && loading && (
         <div className="p-6 text-center text-xs text-gray-500">
@@ -212,7 +211,20 @@ export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, community
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {kpi(isEn ? `Paid GMV (${s.period_days} days)` : `GMV lunas (${s.period_days} hari)`, formatRupiah(s.gmv), <Delta cur={s.gmv} prev={s.gmv_prev} isEn={isEn} />)}
-            {kpi(isEn ? 'Orders' : 'Pesanan', s.orders, <Delta cur={s.orders} prev={s.orders_prev} isEn={isEn} />)}
+            {kpi(
+              isEn ? 'Orders' : 'Pesanan',
+              s.orders,
+              <div className="flex flex-wrap items-center gap-x-2">
+                <Delta cur={s.orders} prev={s.orders_prev} isEn={isEn} />
+                {extraKpi && (
+                  <span className="text-[10px] text-gray-500">
+                    {isEn
+                      ? `${s.orders ? Math.round((s.orders_cancelled / s.orders) * 100) : 0}% cancelled`
+                      : `${s.orders ? Math.round((s.orders_cancelled / s.orders) * 100) : 0}% batal`}
+                  </span>
+                )}
+              </div>
+            )}
             {kpi(
               isEn ? 'Active vs inactive stores' : 'Toko aktif vs tidak aktif',
               `${s.stores_active} / ${Math.max(0, s.stores_published - s.stores_active)}`,
@@ -222,12 +234,23 @@ export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, community
                   : `aktif = ada pesanan; dari ${s.stores_published} terbit, ${s.stores_suspended} disuspend`}
               </span>
             )}
-            {kpi(
+            {extraKpi ?? kpi(
               isEn ? 'Cancellation rate' : 'Rasio pembatalan',
               `${s.orders ? Math.round((s.orders_cancelled / s.orders) * 100) : 0}%`,
               <span className="text-[10px] text-gray-500">{isEn ? `${s.orders_cancelled} cancelled` : `${s.orders_cancelled} dibatalkan`}</span>
             )}
           </div>
+
+          {aside ? (
+            <div className="grid lg:grid-cols-3 gap-3 items-start">
+              <div className="lg:col-span-2 min-w-0">
+                <GovernanceAnomalyPanel isEn={isEn} />
+              </div>
+              {aside}
+            </div>
+          ) : (
+            <GovernanceAnomalyPanel isEn={isEn} />
+          )}
 
           <div className="grid lg:grid-cols-2 gap-3">
             <div className="bg-white rounded-lg border border-gray-200 shadow-xs p-4">
@@ -261,8 +284,6 @@ export const AdminAnalyticsTab: React.FC<Props> = ({ isEn, isSubAdmin, community
               />
             </div>
           </div>
-
-          <GovernanceAnomalyPanel isEn={isEn} />
 
           <div className="bg-white rounded-lg border border-gray-200 shadow-xs overflow-x-auto">
             <div className="px-4 py-3 border-b border-gray-100">

@@ -10,6 +10,7 @@ import {
 import { Store, WithdrawalRequest, AdminPlatformStats } from '../../../types';
 import { formatRupiah } from '../../../utils/formatters';
 import { AdminTab } from '../types';
+import { AdminAnalyticsTab } from './AdminAnalyticsTab';
 
 interface AdminOverviewTabProps {
   stats: AdminPlatformStats;
@@ -39,6 +40,128 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
   communityName,
 }) => {
   const isEn = language === 'en';
+
+  const domainBanner = pendingDomainRequestsCount > 0 && (
+    <div className="bg-gradient-to-r from-red-50 to-amber-50 border border-red-200 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+      <div className="flex items-center gap-3">
+        <div className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+          <Globe className="w-5 h-5" />
+        </div>
+        <div>
+          <p className="text-xs font-bold text-gray-900">
+            {language === 'en'
+              ? `${pendingDomainRequestsCount} Custom Domain Request(s) Pending`
+              : `${pendingDomainRequestsCount} Permintaan Domain Baru Menunggu Konfirmasi`}
+          </p>
+          <p className="text-[11px] text-gray-600 mt-0.5">
+            {language === 'en'
+              ? 'Merchant requested custom domain. Please verify availability and set status.'
+              : 'Merchant mengajukan domain kustom. Segera periksa ketersediaan dan setujui atau beri saran alternatif.'}
+          </p>
+        </div>
+      </div>
+      <button
+        onClick={() => setActiveTab('domain-requests')}
+        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition shrink-0 cursor-pointer flex items-center gap-1.5 shadow-xs"
+      >
+        <span>{language === 'en' ? 'Review Requests' : 'Tinjau Sekarang'}</span>
+        <ChevronRight className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+
+  const recentPayouts = (
+    <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-xs space-y-3">
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wider">
+          {language === 'en' ? 'Recent Payout Requests' : 'Permintaan Pencairan Terbaru'}
+        </h3>
+        {!isSubAdmin && (
+          <button
+            onClick={() => setActiveTab('withdrawals')}
+            className="text-xs font-medium text-red-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+          >
+            {language === 'en' ? 'View All' : 'Lihat Semua'} <ChevronRight className="w-3 h-3" />
+          </button>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        {withdrawals.length === 0 ? (
+          <div className="py-6 text-center text-gray-400 text-xs">
+            {language === 'en' ? 'No payout requests yet.' : 'Belum ada pengajuan pencairan dana.'}
+          </div>
+        ) : (
+          withdrawals.slice(0, 3).map((w) => (
+          <div
+            key={w.id}
+            className="flex items-center justify-between p-2.5 rounded-md bg-gray-50/70 border border-gray-100"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded bg-white border border-gray-200 flex items-center justify-center font-bold text-[11px] text-gray-700">
+                {w.bankName}
+              </div>
+              <div>
+                <p className="font-semibold text-xs text-gray-900 leading-tight">{w.storeName}</p>
+                <span className="text-[10px] text-gray-400">
+                  {w.accountNumber} {isEn ? 'held by' : 'a.n'} {w.accountHolder}
+                </span>
+              </div>
+            </div>
+
+            <div className="text-right">
+              <span className="font-bold text-xs text-gray-900 block">{formatRupiah(w.amount)}</span>
+              <span className={`text-[10px] font-medium capitalize ${
+                w.status === 'pending'
+                  ? 'text-amber-600'
+                  : w.status === 'approved'
+                  ? 'text-emerald-600'
+                  : 'text-gray-400'
+              }`}>
+                {w.status === 'pending'
+                  ? (language === 'en' ? 'Pending' : 'Menunggu')
+                  : w.status === 'approved'
+                  ? (language === 'en' ? 'Approved' : 'Disetujui')
+                  : w.status}
+              </span>
+            </div>
+          </div>
+        )))}
+      </div>
+    </div>
+  );
+
+  // Super admin: satu halaman Dashboard = ringkasan + Analitik Ekosistem (tanpa KPI ganda).
+  if (!isSubAdmin) {
+    return (
+      <AdminAnalyticsTab
+        isEn={isEn}
+        isSubAdmin={false}
+        title={isEn ? 'Platform Dashboard' : 'Dashboard Platform'}
+        subtitle={
+          isEn
+            ? 'Platform-wide trends, early warnings, community comparison, and payment reconciliation.'
+            : 'Tren seluruh platform, peringatan dini, perbandingan komunitas, dan rekonsiliasi pembayaran.'
+        }
+        banner={domainBanner}
+        extraKpi={
+          <button
+            type="button"
+            onClick={() => setActiveTab('withdrawals')}
+            className="text-left bg-white rounded-lg p-4 border border-gray-200 shadow-xs hover:border-[#66000E]/40 transition cursor-pointer"
+          >
+            <p className="text-xs text-gray-500 flex items-center justify-between">
+              <span>{isEn ? 'Payout queue' : 'Antrean pencairan'}</span>
+              <Clock className="w-3.5 h-3.5 text-amber-600" />
+            </p>
+            <p className="text-lg font-bold text-gray-900 mt-1">{stats.pendingWithdrawalsCount}</p>
+            <p className="text-[10px] text-amber-800 mt-0.5">{formatRupiah(stats.pendingWithdrawalsAmount)}</p>
+          </button>
+        }
+        aside={recentPayouts}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -71,35 +194,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
         </div>
       </div>
 
-      {/* Domain Request Notification Banner */}
-      {pendingDomainRequestsCount > 0 && (
-        <div className="bg-gradient-to-r from-red-50 to-amber-50 border border-red-200 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Globe className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-gray-900">
-                {language === 'en'
-                  ? `${pendingDomainRequestsCount} Custom Domain Request(s) Pending`
-                  : `${pendingDomainRequestsCount} Permintaan Domain Baru Menunggu Konfirmasi`}
-              </p>
-              <p className="text-[11px] text-gray-600 mt-0.5">
-                {language === 'en'
-                  ? 'Merchant requested custom domain. Please verify availability and set status.'
-                  : 'Merchant mengajukan domain kustom. Segera periksa ketersediaan dan setujui atau beri saran alternatif.'}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => setActiveTab('domain-requests')}
-            className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg transition shrink-0 cursor-pointer flex items-center gap-1.5 shadow-xs"
-          >
-            <span>{language === 'en' ? 'Review Requests' : 'Tinjau Sekarang'}</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {domainBanner}
 
       {/* 4 Compact KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -159,65 +254,7 @@ export const AdminOverviewTab: React.FC<AdminOverviewTabProps> = ({
 
       {/* Grid 2 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Recent Payouts */}
-        <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold text-gray-700 uppercase tracking-wider">
-              {language === 'en' ? 'Recent Payout Requests' : 'Permintaan Pencairan Terbaru'}
-            </h3>
-            {!isSubAdmin && (
-              <button
-                onClick={() => setActiveTab('withdrawals')}
-                className="text-xs font-medium text-red-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-              >
-                {language === 'en' ? 'View All' : 'Lihat Semua'} <ChevronRight className="w-3 h-3" />
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            {withdrawals.length === 0 ? (
-              <div className="py-6 text-center text-gray-400 text-xs">
-                {language === 'en' ? 'No payout requests yet.' : 'Belum ada pengajuan pencairan dana.'}
-              </div>
-            ) : (
-              withdrawals.slice(0, 3).map((w) => (
-              <div
-                key={w.id}
-                className="flex items-center justify-between p-2.5 rounded-md bg-gray-50/70 border border-gray-100"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-7 h-7 rounded bg-white border border-gray-200 flex items-center justify-center font-bold text-[11px] text-gray-700">
-                    {w.bankName}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-xs text-gray-900 leading-tight">{w.storeName}</p>
-                    <span className="text-[10px] text-gray-400">
-                      {w.accountNumber} {isEn ? 'held by' : 'a.n'} {w.accountHolder}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <span className="font-bold text-xs text-gray-900 block">{formatRupiah(w.amount)}</span>
-                  <span className={`text-[10px] font-medium capitalize ${
-                    w.status === 'pending'
-                      ? 'text-amber-600'
-                      : w.status === 'approved'
-                      ? 'text-emerald-600'
-                      : 'text-gray-400'
-                  }`}>
-                    {w.status === 'pending'
-                      ? (language === 'en' ? 'Pending' : 'Menunggu')
-                      : w.status === 'approved'
-                      ? (language === 'en' ? 'Approved' : 'Disetujui')
-                      : w.status}
-                  </span>
-                </div>
-              </div>
-            )))}
-          </div>
-        </div>
+        {recentPayouts}
 
         {/* Store Status Breakdown */}
         <div className="bg-white rounded-lg p-4 border border-gray-200 shadow-xs space-y-3">
