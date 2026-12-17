@@ -32,7 +32,6 @@ import {
 import { formatRupiah } from '../../utils/formatters';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Breadcrumb } from '../../components/common/Breadcrumb';
-import { billingPlanService, resolvePlanSlug, ActiveSubscriptionInfo } from '../../services/billingPlanService';
 
 interface DomainPageProps {
   store: Store;
@@ -47,24 +46,6 @@ export const DomainPage: React.FC<DomainPageProps> = ({
 }) => {
   const { t, language } = useLanguage();
   const isEn = language === 'en';
-
-  const [subInfo, setSubInfo] = useState<ActiveSubscriptionInfo | null>(null);
-
-  useEffect(() => {
-    if (store?.id) {
-      billingPlanService.getActiveSubscriptionForStore(store.id).then((info) => {
-        setSubInfo(info);
-        if (info.hasActivePaidPlan && onUpdateStore && (store.plan !== info.planSlug || store.planExpiresAt !== info.expiresAt)) {
-          onUpdateStore({
-            ...store,
-            plan: info.planSlug,
-            planExpiresAt: info.expiresAt,
-            planSubscribedAt: info.subscribedAt,
-          });
-        }
-      });
-    }
-  }, [store?.id]);
 
   const [domainType, setDomainType] = useState<'random' | 'custom'>(
     store.domainType || (store.customDomain ? 'custom' : 'random')

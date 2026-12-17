@@ -144,7 +144,6 @@ export function auditChanges(e: AuditEntry, isEn: boolean): string[] {
 export const QUEUE_TYPE_LABELS: Record<QueueType, Pair> = {
   domain_request: ['Permintaan domain', 'Domain request'],
   domain_payment: ['Konfirmasi pembayaran domain', 'Domain payment confirmation'],
-  subscription: ['Tagihan paket langganan', 'Subscription invoice'],
   ticket: ['Tiket bantuan', 'Support ticket'],
   withdrawal: ['Pencairan dana', 'Payout'],
   join_request: ['Permintaan gabung komunitas', 'Community join request'],
@@ -183,8 +182,6 @@ export function queueTitle(i: QueueItem, isEn: boolean): string {
     case 'domain_request':
     case 'domain_payment':
       return `${d.domain} · ${formatRupiah(d.price)}`;
-    case 'subscription':
-      return `${d.plan} (${d.cycle === 'yearly' ? (isEn ? 'yearly' : 'tahunan') : isEn ? 'monthly' : 'bulanan'}) · ${formatRupiah(d.amount)}`;
     case 'ticket':
       return `${d.ticketNumber} · ${d.subject}`;
     case 'withdrawal':
@@ -202,7 +199,6 @@ export function queueActionLabel(type: QueueType, action: string, isEn: boolean)
     if (action === 'approve') return isEn ? 'Resolve' : 'Selesaikan';
     if (action === 'progress') return isEn ? 'Mark in progress' : 'Tandai diproses';
   }
-  if (type === 'subscription' && action === 'approve') return isEn ? 'Verify with gateway' : 'Verifikasi ke gateway';
   if (type === 'domain_payment' && action === 'approve') return isEn ? 'Confirm payment' : 'Konfirmasi lunas';
   if (type === 'agent_proposal' && action === 'approve') return isEn ? 'Approve & run' : 'Setujui & jalankan';
   if (action === 'approve') return isEn ? 'Approve' : 'Setujui';

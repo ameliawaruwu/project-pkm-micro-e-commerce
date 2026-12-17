@@ -94,7 +94,7 @@ export interface AuditFilter {
 }
 
 // ---- Antrean ---------------------------------------------------------------
-export type QueueType = 'domain_request' | 'domain_payment' | 'subscription' | 'ticket' | 'withdrawal' | 'join_request' | 'agent_proposal';
+export type QueueType = 'domain_request' | 'domain_payment' | 'ticket' | 'withdrawal' | 'join_request' | 'agent_proposal';
 export type QueueAction = 'approve' | 'reject' | 'progress';
 
 export interface QueueItem {

@@ -4,7 +4,6 @@ import { withExtraMemberships } from '../utils/communityMembership';
 import { getWibIsoString } from '../utils/formatters';
 import { idService } from './idService';
 import { mediaService } from './mediaService';
-import { billingPlanService } from './billingPlanService';
 import { DEFAULT_MANUAL_INSTRUCTIONS } from '../utils/manualPayment';
 import { pgrstValue, pgrstLikeValue } from '../utils/postgrestFilter';
 import { getLayoutLogoUrl } from '../utils/layoutConstants';
@@ -216,56 +215,16 @@ class StoreService {
           };
         });
 
-        // Hydrate each store's real active subscription from store_subscriptions database table
-        const hydratedStores: Store[] = await Promise.all(
-          mappedStores.map(async (st) => {
-            try {
-              const subInfo = await billingPlanService.getActiveSubscriptionForStore(st.id);
-              if (subInfo.hasActivePaidPlan) {
-                st.plan = subInfo.planSlug;
-                st.planExpiresAt = subInfo.expiresAt;
-                st.planSubscribedAt = subInfo.subscribedAt;
-                if (st.onboarding) st.onboarding.paymentConnected = true;
-                // Auto-heal stores table if it was desynced
-                if (st.plan !== subInfo.planSlug) {
-                  await supabase.from('stores').update({ plan: subInfo.planSlug }).eq('id', st.id);
-                }
-              } else if (subInfo.isExpired) {
-                st.plan = 'free';
-              }
-            } catch (subErr) {
-              console.warn('[storeService] Sub hydration error for store', st.id, subErr);
-            }
-            return st;
-          })
-        );
-
         // Cache synced cloud stores locally
         const allOther = this.getStoredStores().filter((s) => s.merchantId !== userId);
-        this.saveStores([...allOther, ...hydratedStores]);
-        return hydratedStores;
+        this.saveStores([...allOther, ...mappedStores]);
+        return mappedStores;
       }
     } catch (e) {
       console.warn('Supabase fetch stores error:', e);
     }
 
-    // In case of network error/offline, hydrate local stores with cached subscriptions
-    const localHydrated = await Promise.all(
-      localStores.map(async (st) => {
-        try {
-          const subInfo = await billingPlanService.getActiveSubscriptionForStore(st.id);
-          if (subInfo.hasActivePaidPlan) {
-            st.plan = subInfo.planSlug;
-            st.planExpiresAt = subInfo.expiresAt;
-            st.planSubscribedAt = subInfo.subscribedAt;
-          } else if (subInfo.isExpired) {
-            st.plan = 'free';
-          }
-        } catch { /* ignore */ }
-        return st;
-      })
-    );
-    return localHydrated;
+    return localStores;
   }
 
   async getStoreById(id: string, ownerUserId?: string): Promise<Store | undefined> {
@@ -339,18 +298,6 @@ class StoreService {
           createdAt: data.created_at || new Date().toISOString(),
           onboarding: data.theme_settings?.onboarding || {},
         };
-
-        // Hydrate from active subscription
-        try {
-          const subInfo = await billingPlanService.getActiveSubscriptionForStore(mapped.id);
-          if (subInfo.hasActivePaidPlan) {
-            mapped.plan = subInfo.planSlug;
-            mapped.planExpiresAt = subInfo.expiresAt;
-            mapped.planSubscribedAt = subInfo.subscribedAt;
-          } else if (subInfo.isExpired) {
-            mapped.plan = 'free';
-          }
-        } catch { /* ignore */ }
 
         const currentStored = this.getStoredStores();
         this.saveStores([...currentStored.filter((s) => s.id !== mapped.id), mapped]);

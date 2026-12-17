@@ -60,7 +60,7 @@ const TYPES_BY_GROUP = {
     'portal_post_new', 'portal_comment_new', // Modul Komunitas: Portal
   ],
   merchant: [
-    'order_new', 'order_paid', 'order_cancelled', 'stock_low', 'stock_out', 'subscription_expiring',
+    'order_new', 'order_paid', 'order_cancelled', 'stock_low', 'stock_out',
     'product_added', 'store_message', 'community_joined', 'community_removed', 'store_suspended',
     'store_unsuspended', 'governance_notice', 'join_request_rejected', 'ticket_update',
     'domain_status', 'withdrawal_status',
@@ -251,26 +251,6 @@ async function notifyRoles(roles: string[], communityId: string | null, type: st
   ]);
 }
 
-async function jobSubscriptionExpiring() {
-  const r = await pool.query(
-    `SELECT ss.id, ss.store_id, ss.plan_name, ss.expires_at, s.user_id, s.name AS store_name
-       FROM public.store_subscriptions ss
-       JOIN public.stores s ON s.id = ss.store_id
-      WHERE ss.status = 'paid'
-        AND ss.expires_at BETWEEN now() AND now() + interval '3 days'
-        AND NOT EXISTS (
-          SELECT 1 FROM public.store_subscriptions n
-           WHERE n.store_id = ss.store_id AND n.status = 'paid' AND n.expires_at > ss.expires_at)`
-  );
-  for (const row of r.rows) {
-    if (!(await markOnce(`sub_exp:${row.id}`))) continue;
-    const days = Math.max(1, Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 86_400_000));
-    await notifyUser(row.user_id, 'subscription_expiring', 'Paket langganan segera berakhir',
-      `${row.plan_name || 'Paket'} untuk "${row.store_name || '-'}" berakhir dalam ${days} hari.`,
-      'billing', row.store_id, { plan: row.plan_name, store: row.store_name, days });
-  }
-}
-
 const SYSTEM_SCOPE: GovScope = {
   user: { id: 'system', role: 'admin', communityId: null },
   isAdmin: true,
@@ -358,7 +338,6 @@ async function runScheduledJobs() {
   if (jobsBusy) return;
   jobsBusy = true;
   for (const [name, job] of [
-    ['subscription', jobSubscriptionExpiring],
     ['overdue', jobApprovalOverdue],
     ['anomalies', jobAnomalies],
     ['daily_report', jobDailyReport],

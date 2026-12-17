@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { Store } from '../../types';
 import { domainRequestService, DomainRequest } from '../../services/domainRequestService';
-import { billingPlanService } from '../../services/billingPlanService';
 import { storeService } from '../../services/storeService';
 import { useStoreBaseDomain } from '../../utils/storeDomain';
 import confetti from 'canvas-confetti';

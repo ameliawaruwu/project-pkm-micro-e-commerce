@@ -12,7 +12,7 @@ interface Props {
   onChanged?: () => void;
 }
 
-const FILTERS: ('all' | QueueType)[] = ['all', 'agent_proposal', 'domain_request', 'domain_payment', 'subscription', 'ticket', 'withdrawal', 'join_request'];
+const FILTERS: ('all' | QueueType)[] = ['all', 'agent_proposal', 'domain_request', 'domain_payment', 'ticket', 'withdrawal', 'join_request'];
 
 export const AdminApprovalQueueTab: React.FC<Props> = ({ isEn, onShowToast, onNavigate, onChanged }) => {
   const [items, setItems] = useState<QueueItem[]>([]);

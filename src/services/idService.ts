@@ -11,8 +11,6 @@ export type TableEntity =
   | 'sections'
   | 'categories'
   | 'domain_requests'
-  | 'store_subscriptions'
-  | 'billing_plans'
   | 'wallet_transactions'
   | 'withdrawals'
   | 'shipping_branches'
@@ -31,8 +29,6 @@ export const TABLE_PREFIXES: Record<TableEntity, string> = {
   sections: 'SEC',
   categories: 'CAT',
   domain_requests: 'DMR',
-  store_subscriptions: 'SUB',
-  billing_plans: 'PLN',
   wallet_transactions: 'WLT',
   withdrawals: 'WDR',
   shipping_branches: 'SHP',

@@ -1,7 +1,6 @@
 /**
  * Pembayaran lewat Kroomoney (payment gateway platform LapakQ) untuk:
  *   - pesanan toko  : `<order_number>-<sufiks>`
- *   - paket langganan: order_id / invoice_number store_subscriptions (BILL-...)
  *   - domain        : `DOM-<id permintaan>-<sufiks>`
  * Nominal SELALU dari database (resolveBillableAmount), bukan dari browser. Lunas hanya dari
  * webhook bertanda tangan valid yang dikonfirmasi ulang ke GET /payments/gateway/status, atau
@@ -36,7 +35,7 @@ function jakartaDate(daysAhead = 1): string {
 }
 
 type BillableInfo = {
-  kind: 'order' | 'subscription' | 'domain';
+  kind: 'order' | 'domain';
   storeId: string | null;
   customDomain: string | null;
   customer: { external_customer_id: string; name: string; email?: string; phone?: string };
@@ -108,28 +107,6 @@ async function describeBillable(externalId: string): Promise<BillableInfo | null
     };
   }
 
-  const s = await pool.query(
-    `SELECT id, store_id, plan_name, cycle FROM store_subscriptions
-      WHERE order_id = $1 OR invoice_number = $1 LIMIT 1`,
-    [externalId]
-  );
-  if (s.rows[0]) {
-    const row = s.rows[0];
-    const owner = await storeOwnerCustomer(row.store_id);
-    return {
-      kind: 'subscription',
-      storeId: row.store_id,
-      customDomain: owner?.custom_domain || null,
-      customer: {
-        external_customer_id: `STORE-${row.store_id}`,
-        name: clean(owner?.owner_name || owner?.name || 'Merchant LapakQ', 100),
-        email: clean(owner?.email, 100) || undefined,
-        phone: digits(owner?.phone) || undefined,
-      },
-      serviceName: clean(`Paket ${row.plan_name || 'LapakQ'}${row.cycle ? ` (${row.cycle})` : ''}`, 100),
-      description: clean(`Langganan ${row.id} - ${owner?.name || row.store_id}`, 250),
-    };
-  }
   return null;
 }
 
