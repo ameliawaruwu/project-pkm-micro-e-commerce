@@ -79,7 +79,16 @@ export function assistantErrorText(err: unknown, isEn: boolean): string {
   };
   const hit = map[code];
   if (hit) return isEn ? hit[1] : hit[0];
-  return isEn ? 'Request failed. Please try again.' : 'Permintaan gagal. Silakan coba lagi.';
+  // Sertakan kode HTTP agar penyebab (mis. 500, 502, 524) langsung terlihat.
+  const status = err instanceof AssistantError && err.status ? err.status : 0;
+  if (status) {
+    return isEn
+      ? `Request failed (HTTP ${status}). Please try again.`
+      : `Permintaan gagal (HTTP ${status}). Silakan coba lagi.`;
+  }
+  return isEn
+    ? 'Request failed: could not reach the server. Please try again.'
+    : 'Permintaan gagal: server tidak dapat dihubungi. Silakan coba lagi.';
 }
 
 /** Keterangan dua bahasa untuk data pribadi yang disamarkan. */
