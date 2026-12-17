@@ -582,7 +582,6 @@ export type MerchantTab =
   | 'domain'
   | 'pembayaran'
   | 'pengiriman'
-  | 'billing'
   | 'pengaturan'
   | 'profil'
   | 'integrasi'

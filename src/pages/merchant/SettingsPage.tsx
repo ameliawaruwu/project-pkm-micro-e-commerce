@@ -41,7 +41,6 @@ interface SettingsPageProps {
   onPublishStore?: () => void;
   onOpenWithdraw?: () => void;
   onOpenShareModal?: () => void;
-  onNavigateBilling?: () => void;
   onNavigateDashboard: () => void;
   onShowNotification: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }

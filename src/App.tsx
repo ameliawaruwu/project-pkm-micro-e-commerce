@@ -76,7 +76,6 @@ import { ProductFormModal } from './components/products/ProductFormModal';
 import { OrderListPage } from './pages/merchant/OrderListPage';
 import { PaymentListPage } from './pages/merchant/PaymentListPage';
 import { ShippingListPage } from './pages/merchant/ShippingListPage';
-import { BillingPage } from './pages/merchant/BillingPage';
 import { IntegrationListPage } from './pages/merchant/IntegrationListPage';
 import { SettingsPage } from './pages/merchant/SettingsPage';
 import { LayoutPage } from './pages/merchant/LayoutPage';
@@ -104,7 +103,6 @@ import { ReceiptModal } from './components/orders/ReceiptModal';
 import { OrderDetailModal } from './components/orders/OrderDetailModal';
 import { MerchantWalletModal } from './components/wallet/MerchantWalletModal';
 import { WALLET_ENABLED } from './config/features';
-import { UpgradePlanModal } from './components/billing/UpgradePlanModal';
 import { KroomifyLogo } from './components/common/KroomifyLogo';
 
 // Storefront Components
@@ -239,13 +237,6 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<MerchantTab>(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      if (
-        searchParams.get('billing_return') === 'true' ||
-        searchParams.get('merchantOrderId')?.startsWith('BILL-') ||
-        searchParams.get('order_id')?.startsWith('BILL-')
-      ) {
-        return 'billing';
-      }
       // Akses langsung /dashboard/<halaman> (refresh / tautan) di host platform
       if (isPlatformHost(window.location.hostname) && !getStoreSlugFromHost(window.location.hostname)) {
         const fromPath = parseMerchantPath(window.location.pathname);
@@ -374,7 +365,6 @@ export default function App() {
     : null;
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
-  const [isUpgradePlanModalOpen, setIsUpgradePlanModalOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('500000');
   const [bankAccount, setBankAccount] = useState('BCA - 8920192811');
 
@@ -2233,7 +2223,7 @@ export default function App() {
               onNavigateAuth={() => setAuthView('login')}
               onShowToast={addToast}
               onNotificationNavigate={(link, storeId) => {
-                const tabs: MerchantTab[] = ['beranda', 'produk', 'pesanan', 'layout', 'domain', 'pembayaran', 'pengiriman', 'pengaturan', 'profil', 'integrasi', 'pesan', 'voucher', 'tiket', 'komunitas', 'billing'];
+                const tabs: MerchantTab[] = ['beranda', 'produk', 'pesanan', 'layout', 'domain', 'pembayaran', 'pengiriman', 'pengaturan', 'profil', 'integrasi', 'pesan', 'voucher', 'tiket', 'komunitas'];
                 if (!tabs.includes(link as MerchantTab)) return;
                 if (storeId && storeId !== currentStore.id) handleSelectStore(storeId);
                 setActiveTab(link as MerchantTab);
@@ -2351,7 +2341,6 @@ export default function App() {
                   onShowNotification={addToast}
                   onBack={() => setActiveTab('beranda')}
                   onNavigateDashboard={() => setActiveTab('beranda')}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onNavigateDomain={() => setActiveTab('domain')}
                 />
               )}
@@ -2361,7 +2350,6 @@ export default function App() {
                 <DomainPage
                   store={currentStore}
                   onUpdateStore={handleUpdateStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onNavigateDashboard={() => setActiveTab('beranda')}
                 />
               )}
@@ -2371,7 +2359,6 @@ export default function App() {
                 <PaymentListPage
                   store={currentStore}
                   onUpdateStore={handleUpdateStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onShowNotification={addToast}
                   onNavigateDashboard={() => setActiveTab('beranda')}
                 />
@@ -2381,7 +2368,6 @@ export default function App() {
               {activeTab === 'pengiriman' && (
                 <ShippingListPage
                   store={currentStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   integrations={integrations}
                   onToggleIntegration={handleToggleIntegration}
                   onSaveConfig={handleSaveIntegrationConfig}
@@ -2393,17 +2379,6 @@ export default function App() {
               {/* TAB FALLBACK: INTEGRASI */}
               {activeTab === 'integrasi' && (
                 <PaymentListPage
-                  store={currentStore}
-                  onUpdateStore={handleUpdateStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
-                  onShowNotification={addToast}
-                  onNavigateDashboard={() => setActiveTab('beranda')}
-                />
-              )}
-
-              {/* TAB 7: BILLING PLAN / LANGGANAN */}
-              {activeTab === 'billing' && (
-                <BillingPage
                   store={currentStore}
                   onUpdateStore={handleUpdateStore}
                   onShowNotification={addToast}
@@ -2455,7 +2430,6 @@ export default function App() {
                   onPublishStore={() => handlePublishStore(currentStore.id)}
                   onOpenWithdraw={WALLET_ENABLED ? () => setWithdrawModalOpen(true) : undefined}
                   onOpenShareModal={() => setIsShareModalOpen(true)}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onShowNotification={addToast}
                   onNavigateDashboard={() => setActiveTab('beranda')}
                 />
@@ -2594,18 +2568,6 @@ export default function App() {
         store={currentStore}
         onBalanceUpdated={() => loadData(currentStore.id)}
       />
-
-      {/* 10. Upgrade Plan Modal */}
-      <UpgradePlanModal
-        isOpen={isUpgradePlanModalOpen}
-        onClose={() => setIsUpgradePlanModalOpen(false)}
-        store={currentStore}
-        onPlanUpgraded={async (newPlan) => {
-          await loadData(currentStore.id);
-          addToast(isEn ? `Store upgraded to the ${newPlan.toUpperCase()} plan!` : `Toko berhasil di-upgrade ke Paket ${newPlan.toUpperCase()}!`);
-        }}
-      />
-
 
       {/* Global Toast Notification Container */}
       <Toast toasts={toasts} onDismiss={removeToast} />

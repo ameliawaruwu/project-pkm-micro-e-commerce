@@ -37,14 +37,12 @@ import { billingPlanService, resolvePlanSlug, ActiveSubscriptionInfo } from '../
 interface DomainPageProps {
   store: Store;
   onUpdateStore?: (updated: Store) => void;
-  onNavigateBilling?: () => void;
   onNavigateDashboard?: () => void;
 }
 
 export const DomainPage: React.FC<DomainPageProps> = ({
   store,
   onUpdateStore,
-  onNavigateBilling,
   onNavigateDashboard,
 }) => {
   const { t, language } = useLanguage();

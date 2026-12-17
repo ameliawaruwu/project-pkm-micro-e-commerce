@@ -19,13 +19,12 @@ import {
   MessagesSquare,
 } from 'lucide-react';
 import { SupportAgentIcon } from '../../components/common/icons/SupportAgentIcon';
-import { Store, WithdrawalRequest, AdminPlatformStats, Order, BillingPlan, BillingSubscription, User } from '../../types';
+import { Store, WithdrawalRequest, AdminPlatformStats, Order, User } from '../../types';
 import { adminService } from '../../services/adminService';
-import { billingPlanService } from '../../services/billingPlanService';
 import { domainRequestService, DomainRequest } from '../../services/domainRequestService';
 import { authService } from '../../services/authService';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { AdminTab, AdminNavItem, PlanFormState } from './types';
+import { AdminTab, AdminNavItem } from './types';
 import { AdminSidebar } from './components/AdminSidebar';
 import { AdminHeader } from './components/AdminHeader';
 import { DashboardFooter } from '../../components/layout/DashboardFooter';
@@ -36,7 +35,6 @@ import { AdminStoresTab } from './tabs/AdminStoresTab';
 import { AdminDomainRequestsTab } from './tabs/AdminDomainRequestsTab';
 import { AdminWithdrawalsTab } from './tabs/AdminWithdrawalsTab';
 import { WALLET_ENABLED } from '../../config/features';
-import { AdminPlansTab } from './tabs/AdminPlansTab';
 import { AdminOrdersShippingTab } from './tabs/AdminOrdersShippingTab';
 import { AdminTransactionsTab } from './tabs/AdminTransactionsTab';
 import { AdminSettingsTab } from './tabs/AdminSettingsTab';
@@ -243,24 +241,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [testingService, setTestingService] = useState<string | null>(null);
 
-  // Billing Plans CRUD state
-  const [billingPlans, setBillingPlans] = useState<BillingPlan[]>(billingPlanService.getPlans());
-  const [billingSubscriptions, setBillingSubscriptions] = useState<BillingSubscription[]>(billingPlanService.getSubscriptions());
-  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<BillingPlan | null>(null);
-  const [planSubTab, setPlanSubTab] = useState<'plans' | 'invoices'>('plans');
   const [withdrawalTab, setWithdrawalTab] = useState<'pending' | 'approved'>('pending');
   const [withdrawalPage, setWithdrawalPage] = useState(1);
-  const [planForm, setPlanForm] = useState<PlanFormState>({
-    name: '',
-    slug: '',
-    tagline: '',
-    priceMonthly: 0,
-    priceYearly: 0,
-    featuresText: '',
-    sortOrder: 1,
-    isActive: true,
-  });
 
   // Orders & Shipping Tab state
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -360,16 +342,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         fetchedStores,
         fetchedWithdrawals,
         fetchedOrders,
-        fetchedPlans,
-        fetchedSubs,
         fetchedReqs,
         fetchedSettings,
       ] = await Promise.all([
         adminService.fetchStoresFromDatabase(),
         adminService.fetchWithdrawalsFromDatabase(),
         adminService.fetchOrdersFromDatabase(),
-        billingPlanService.fetchPlansFromDatabase(),
-        billingPlanService.fetchSubscriptionsFromDatabase(),
         domainRequestService.getAllRequests(),
         adminService.fetchPlatformSettingsFromDatabase(),
       ]);
@@ -377,8 +355,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       setStores(fetchedStores);
       setWithdrawals(fetchedWithdrawals);
       setOrders(fetchedOrders);
-      setBillingPlans(fetchedPlans);
-      setBillingSubscriptions(fetchedSubs);
       if (fetchedReqs) setDomainRequests(fetchedReqs);
       if (fetchedSettings) setPlatformSettings(fetchedSettings);
 
@@ -399,8 +375,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     setSuspendedIds(cachedStores.filter((s) => s.isSuspended).map((s) => s.id));
     setWithdrawals(adminService.getWithdrawals());
     setOrders(adminService.getAllOrders());
-    setBillingPlans(billingPlanService.getPlans());
-    setBillingSubscriptions(billingPlanService.getSubscriptions());
     setPlatformSettings(adminService.getPlatformSettings());
     setStats(adminService.getPlatformStats());
 
@@ -457,114 +431,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     await adminService.updateStorePlan(storeId, plan);
     await loadData();
     showToast(isEn ? `Store plan updated to ${plan.toUpperCase()}` : `Paket toko diperbarui ke ${plan.toUpperCase()}`);
-  };
-
-  // Plan CRUD Handlers
-  const handleOpenCreatePlan = () => {
-    setEditingPlan(null);
-    setPlanForm({
-      name: '',
-      slug: '',
-      tagline: '',
-      priceMonthly: 0,
-      priceYearly: 0,
-      featuresText: '',
-      sortOrder: billingPlans.length + 1,
-      isActive: true,
-    });
-    setIsPlanModalOpen(true);
-  };
-
-  const handleOpenEditPlan = (plan: BillingPlan) => {
-    setEditingPlan(plan);
-    setPlanForm({
-      name: plan.name,
-      slug: plan.slug,
-      tagline: plan.tagline,
-      priceMonthly: plan.priceMonthly,
-      priceYearly: plan.priceYearly,
-      featuresText: plan.features.join('\n'),
-      sortOrder: plan.sortOrder,
-      isActive: plan.isActive,
-    });
-    setIsPlanModalOpen(true);
-  };
-
-  const handleSavePlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!planForm.name.trim() || !planForm.slug.trim()) {
-      showToast(isEn ? 'Plan name and slug code are required!' : 'Nama paket dan slug kode wajib diisi!');
-      return;
-    }
-
-    const features = planForm.featuresText
-      .split('\n')
-      .map((f) => f.trim())
-      .filter((f) => f.length > 0);
-
-    try {
-      if (editingPlan) {
-        await billingPlanService.updatePlan(editingPlan.id, {
-          name: planForm.name.trim(),
-          slug: planForm.slug.trim().toLowerCase(),
-          tagline: planForm.tagline.trim(),
-          priceMonthly: Number(planForm.priceMonthly),
-          priceYearly: Number(planForm.priceYearly),
-          features,
-          sortOrder: Number(planForm.sortOrder),
-          isActive: planForm.isActive,
-        });
-        showToast(isEn ? `Plan "${planForm.name}" updated successfully` : `Paket "${planForm.name}" berhasil diperbarui`);
-      } else {
-        await billingPlanService.createPlan({
-          name: planForm.name.trim(),
-          slug: planForm.slug.trim().toLowerCase(),
-          tagline: planForm.tagline.trim(),
-          priceMonthly: Number(planForm.priceMonthly),
-          priceYearly: Number(planForm.priceYearly),
-          features,
-          sortOrder: Number(planForm.sortOrder),
-          isActive: planForm.isActive,
-        });
-        showToast(isEn ? `New plan "${planForm.name}" added successfully` : `Paket baru "${planForm.name}" berhasil ditambahkan`);
-      }
-
-      await loadData();
-      setIsPlanModalOpen(false);
-    } catch (err: any) {
-      console.error('Error saving plan:', err);
-      showToast(isEn ? `Failed to save plan: ${err?.message || err}` : `Gagal menyimpan paket: ${err?.message || err}`);
-    }
-  };
-
-  const handleDeletePlan = async (id: string, name: string) => {
-    if (window.confirm(isEn ? `Are you sure you want to delete the plan "${name}"?` : `Apakah Anda yakin ingin menghapus paket "${name}"?`)) {
-      try {
-        await billingPlanService.deletePlan(id);
-        await loadData();
-        showToast(isEn ? `Plan "${name}" deleted successfully` : `Paket "${name}" berhasil dihapus`);
-      } catch (err: any) {
-        console.error('Error deleting plan:', err);
-        showToast(isEn ? `Failed to delete plan: ${err?.message || err}` : `Gagal menghapus paket: ${err?.message || err}`);
-      }
-    }
-  };
-
-  const handleTogglePlanActive = async (id: string) => {
-    try {
-      const updated = await billingPlanService.togglePlanStatus(id);
-      if (updated) {
-        await loadData();
-        showToast(
-          isEn
-            ? `Plan ${updated.name} status changed to ${updated.isActive ? 'Active' : 'Inactive'}`
-            : `Status paket ${updated.name} diubah menjadi ${updated.isActive ? 'Aktif' : 'Nonaktif'}`
-        );
-      }
-    } catch (err: any) {
-      console.error('Error toggling plan:', err);
-      showToast(isEn ? `Failed to change plan status: ${err?.message || err}` : `Gagal mengubah status paket: ${err?.message || err}`);
-    }
   };
 
   const handleSaveSettings = async (e?: React.FormEvent) => {
@@ -1067,28 +933,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               handleApproveWithdrawal={handleApproveWithdrawal}
               handleRejectWithdrawal={handleRejectWithdrawal}
               isEn={isEn}
-              onNavigateOverview={() => selectTab(isSubAdminProduk ? 'stores' : 'overview')}
-            />
-          )}
-
-          {activeTab === 'plans' && (
-            <AdminPlansTab
-              isEn={isEn}
-              planSubTab={planSubTab}
-              setPlanSubTab={setPlanSubTab}
-              billingPlans={billingPlans}
-              billingSubscriptions={billingSubscriptions}
-              stores={stores}
-              handleOpenCreatePlan={handleOpenCreatePlan}
-              handleOpenEditPlan={handleOpenEditPlan}
-              handleTogglePlanActive={handleTogglePlanActive}
-              handleDeletePlan={handleDeletePlan}
-              isPlanModalOpen={isPlanModalOpen}
-              setIsPlanModalOpen={setIsPlanModalOpen}
-              editingPlan={editingPlan}
-              planForm={planForm}
-              setPlanForm={setPlanForm}
-              handleSavePlan={handleSavePlan}
               onNavigateOverview={() => selectTab(isSubAdminProduk ? 'stores' : 'overview')}
             />
           )}

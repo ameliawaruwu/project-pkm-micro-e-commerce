@@ -48,7 +48,6 @@ interface LayoutPageProps {
   onShowNotification: (msg: string) => void;
   onBack?: () => void;
   onNavigateDashboard?: () => void;
-  onNavigateBilling?: () => void;
   onNavigateDomain?: () => void;
 }
 
@@ -63,7 +62,6 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
   onShowNotification,
   onBack,
   onNavigateDashboard,
-  onNavigateBilling,
   onNavigateDomain,
 }) => {
   const [currentStore, setCurrentStore] = useState<Store>(store);
@@ -1951,7 +1949,6 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
             onClose={() => setIsPublishModalOpen(false)}
             store={currentStore}
             products={filterRealProducts(products)}
-            onNavigateBilling={onNavigateBilling}
             onNavigateDomain={onNavigateDomain}
             onPublish={() => {
               if (onPublishStore) onPublishStore();

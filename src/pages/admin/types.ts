@@ -1,5 +1,5 @@
 import { LucideIcon } from 'lucide-react';
-import { User, Store, WithdrawalRequest, AdminPlatformStats, Order, BillingPlan, BillingSubscription } from '../../types';
+import { User, Store, WithdrawalRequest, AdminPlatformStats, Order } from '../../types';
 
 export type AdminTab =
   | 'overview'
@@ -9,7 +9,6 @@ export type AdminTab =
   | 'community-members'
   | 'domain-requests'
   | 'withdrawals'
-  | 'plans'
   | 'orders-shipping'
   | 'transactions'
   | 'settings'
@@ -30,15 +29,4 @@ export interface AdminNavItem {
   icon: LucideIcon;
   count?: number;
   badge?: number;
-}
-
-export interface PlanFormState {
-  name: string;
-  slug: string;
-  tagline: string;
-  priceMonthly: number;
-  priceYearly: number;
-  featuresText: string;
-  sortOrder: number;
-  isActive: boolean;
 }

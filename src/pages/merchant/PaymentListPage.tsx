@@ -25,7 +25,6 @@ import { DEFAULT_MANUAL_INSTRUCTIONS, QRIS_MAX_FILE_BYTES, resolveManualInstruct
 interface PaymentListPageProps {
   store?: Store;
   onUpdateStore?: (updated: Store) => Promise<void> | void;
-  onNavigateBilling?: () => void;
   onShowNotification?: (msg: string, type?: 'success' | 'error' | 'info') => void;
   onNavigateDashboard?: () => void;
 }
@@ -52,7 +51,6 @@ const COMMON_BANKS = [
 export const PaymentListPage: React.FC<PaymentListPageProps> = ({
   store,
   onUpdateStore,
-  onNavigateBilling,
   onShowNotification,
   onNavigateDashboard,
 }) => {

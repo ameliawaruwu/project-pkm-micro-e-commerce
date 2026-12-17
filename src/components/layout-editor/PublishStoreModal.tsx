@@ -36,7 +36,6 @@ interface PublishStoreModalProps {
   onClose: () => void;
   store: Store;
   products?: any[];
-  onNavigateBilling?: () => void;
   onNavigateDomain?: () => void;
   onPublish?: () => void;
   onUnpublish?: () => void;
@@ -57,7 +56,6 @@ export const PublishStoreModal: React.FC<PublishStoreModalProps> = ({
   onClose,
   store,
   products = [],
-  onNavigateBilling,
   onNavigateDomain,
   onPublish,
   onUnpublish,
