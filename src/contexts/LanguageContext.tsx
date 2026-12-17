@@ -287,7 +287,7 @@ export const translations: Translations = {
   wizard_gen_process_label: { id: 'Proses Pembuatan', en: 'Generation Progress' },
   wizard_stage_1: { id: 'Membangun struktur layout responsif (Mobile & Desktop)', en: 'Building responsive layout structure (Mobile & Desktop)' },
   wizard_stage_2: { id: 'Menerapkan warna aksen & banner cover', en: 'Applying accent colors & banner cover' },
-  wizard_stage_3: { id: 'Menyinkronkan katalog produk & gateway pembayaran otomatis Midtrans', en: 'Syncing product catalog & automated Midtrans payment gateway' },
+  wizard_stage_3: { id: 'Menyinkronkan katalog produk & pembayaran otomatis Kroomoney', en: 'Syncing product catalog & automated Kroomoney payments' },
   wizard_stage_4: { id: 'Website toko aktif dan siap diatur di Editor Layout', en: 'Store website is active and ready to customize in Layout Editor' },
   wizard_name_required_alert: { id: 'Mohon isi nama toko Anda terlebih dahulu.', en: 'Please enter your store name first.' },
   cat_crafts_kriya: { id: 'Kriya & Kerajinan', en: 'Crafts & Handmade' },
@@ -325,8 +325,8 @@ export const translations: Translations = {
   try_different_search: { id: 'Coba ubah kata kunci pencarian atau filter kategori.', en: 'Try changing search keywords or category filter.' },
   payment_methods_title: { id: 'Pilihan Metode Pembayaran', en: 'Payment Methods' },
   payment_active_count: { id: 'metode pembayaran aktif di etalase toko Anda', en: 'active payment methods on your storefront' },
-  all_payments_active: { id: 'Semua metode pembayaran Midtrans diaktifkan', en: 'All Midtrans payment methods enabled' },
-  all_payments_inactive: { id: 'Semua metode pembayaran Midtrans dinonaktifkan', en: 'All Midtrans payment methods disabled' },
+  all_payments_active: { id: 'Semua metode pembayaran Kroomoney diaktifkan', en: 'All Kroomoney payment methods enabled' },
+  all_payments_inactive: { id: 'Semua metode pembayaran Kroomoney dinonaktifkan', en: 'All Kroomoney payment methods disabled' },
 
   // Landing Page Navbar & Sections
   landing_nav_home: { id: 'Beranda', en: 'Home' },

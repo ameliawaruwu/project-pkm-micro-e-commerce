@@ -22,6 +22,7 @@ import confetti from 'canvas-confetti';
 import { Store as StoreType, BillingPlan, BillingSubscription } from '../../types';
 import { storeService } from '../../services/storeService';
 import { kroomoneyService, navigateToPayment, openPaymentTab } from '../../services/kroomoneyService';
+import { toKroomoneyLabel } from '../../utils/paymentBrand';
 
 // Semua pembayaran paket lewat Kroomoney; status lunas ditanyakan server (bukan dari browser).
 const gateway = {
@@ -73,7 +74,7 @@ const INITIAL_INVOICES: InvoiceItem[] = [
     cycle: 'Bulanan',
     date: '11 Sep 2026',
     amount: 99000,
-    status: 'Lunas (Duitku)',
+    status: 'Lunas (Kroomoney)',
   },
 ];
 
@@ -222,7 +223,7 @@ const PLAN_FEATURE_MAP: Record<string, string> = {
   'Watermark LapakQ di footer toko': 'LapakQ watermark in store footer',
   'Watermark resmi LapakQ di footer': 'Official LapakQ watermark in store footer',
   'Manual shipping & payment': 'Manual shipping & payment',
-  'Tanpa Checkout Otomatis Duitku (Manual/WA saja)': 'No automated Duitku checkout (Manual/WA only)',
+  'Tanpa Checkout Otomatis Kroomoney (Manual/WA saja)': 'No automated Kroomoney checkout (Manual/WA only)',
   'Tanpa Ekspedisi Kurir Otomatis Biteship': 'No automated Biteship couriers',
   'Tanpa Publikasi/Deploy Toko Online & Domain': 'No online store deployment & custom domain',
 
@@ -234,8 +235,9 @@ const PLAN_FEATURE_MAP: Record<string, string> = {
   'Katalog produk hingga 100 item': 'Product catalog up to 100 items',
   'Kapasitas hingga 50 produk & varian': 'Capacity up to 50 products & variants',
   'Deploy Toko Online Aktif (bisa diakses pembeli)': 'Live online store deployment (publicly accessible)',
-  'Automated Duitku (QRIS, VA Bank, E-Wallet)': 'Automated Duitku (QRIS, VA Bank, E-Wallet)',
-  'Checkout otomatis Duitku (QRIS & VA Bank)': 'Automated Duitku checkout (QRIS & VA Bank)',
+  'Automated Kroomoney (QRIS, VA Bank, E-Wallet)': 'Automated Kroomoney (QRIS, VA Bank, E-Wallet)',
+  'Pembayaran otomatis Kroomoney (QRIS, VA Bank, E-Wallet)': 'Automated Kroomoney payments (QRIS, VA Bank, E-Wallet)',
+  'Checkout otomatis Kroomoney (QRIS & VA Bank)': 'Automated Kroomoney checkout (QRIS & VA Bank)',
   'Integrasi Ekspedisi Logistik (JNE, J&T via Biteship)': 'Logistics courier integration (JNE, J&T via Biteship)',
   'Cek ongkir & pengiriman otomatis Biteship': 'Automated shipping calculation & booking via Biteship',
   'Kapasitas Hosting Cloud LapakQ cepat': 'Fast LapakQ Cloud Hosting capacity',
@@ -250,8 +252,8 @@ const PLAN_FEATURE_MAP: Record<string, string> = {
   'Unlimited katalog produk & varian': 'Unlimited product catalog & variants',
   'Unlimited katalog produk & varian tanpa batas': 'Unlimited product catalog & variants without limits',
   'Prioritas DNS setup & SSL otomatis': 'Priority DNS setup & automated SSL',
-  'Semua channel Duitku & Biteship aktif': 'All Duitku & Biteship channels active',
-  'Full checkout Duitku (QRIS, VA Bank, E-Wallet)': 'Full Duitku checkout (QRIS, VA Bank, E-Wallet)',
+  'Semua channel Kroomoney & Biteship aktif': 'All Kroomoney & Biteship channels active',
+  'Full checkout Kroomoney (QRIS, VA Bank, E-Wallet)': 'Full Kroomoney checkout (QRIS, VA Bank, E-Wallet)',
   'Multi-gudang & multi-cabang pengiriman': 'Multi-warehouse & multi-branch shipping',
   'Laporan analitik omset & export data': 'Revenue analytics report & data export',
   'Cetak label resi pengiriman thermal massal': 'Bulk thermal shipping label printing',
@@ -275,10 +277,10 @@ const PLAN_FEATURE_MAP: Record<string, string> = {
   'Garansi uptime SLA 99.9%': '99.9% SLA uptime guarantee',
   'Prioritas engineering support': 'Priority engineering support',
   'Katalog produk hingga 25 item': 'Product catalog up to 25 items',
-  'Checkout otomatis via Duitku (QRIS & VA)': 'Automated checkout via Duitku (QRIS & VA)',
+  'Checkout otomatis via Kroomoney (QRIS & VA)': 'Automated checkout via Kroomoney (QRIS & VA)',
   'Cek ongkir otomatis ekspedisi (J&T, JNE)': 'Automated shipping rate check (J&T, JNE)',
   'Bebas watermark (white-label brand sendiri)': 'Watermark free (your own white-label brand)',
-  'Semua metode pembayaran Duitku (QRIS, VA Bank, Kartu Kredit)': 'All Duitku payment methods (QRIS, VA Bank, Credit Card)',
+  'Semua metode pembayaran Kroomoney (QRIS, VA Bank, Kartu Kredit)': 'All Kroomoney payment methods (QRIS, VA Bank, Credit Card)',
   'Visual layout builder & kustomisasi banner toko': 'Visual layout builder & store banner customization',
   'Cetak label pengiriman thermal massal': 'Bulk thermal shipping label printing',
   'Laporan analitik penjualan & omset real-time': 'Real-time sales & turnover analytics report',
@@ -306,8 +308,7 @@ const INVOICE_TEXT_EN: Record<string, string> = {
   'Tahunan': 'Yearly',
   'Bulanan': 'Monthly',
   'Tahunan (1 Tahun)': 'Yearly (1 Year)',
-  'Lunas (Duitku)': 'Paid (Duitku)',
-  'Lunas (Midtrans)': 'Paid (Midtrans)',
+  'Lunas (Kroomoney)': 'Paid (Kroomoney)',
   'Dibatalkan': 'Cancelled',
   'Menunggu Pembayaran': 'Pending Payment',
   'pending': 'Pending Payment',
@@ -318,8 +319,7 @@ const INVOICE_TEXT_ID: Record<string, string> = {
   'Yearly': 'Tahunan',
   'Monthly': 'Bulanan',
   'Yearly (1 Year)': 'Tahunan (1 Tahun)',
-  'Paid (Duitku)': 'Lunas (Duitku)',
-  'Paid (Midtrans)': 'Lunas (Midtrans)',
+  'Paid (Kroomoney)': 'Lunas (Kroomoney)',
   'Cancelled': 'Dibatalkan',
   'Pending Payment': 'Menunggu Pembayaran',
   'pending': 'Menunggu Pembayaran',
@@ -340,9 +340,14 @@ export const BillingPage: React.FC<BillingPageProps> = ({
   const getPlanName = (name: string) => (isEn && PLAN_NAME_MAP[name] ? PLAN_NAME_MAP[name] : name);
   const getPlanTagline = (tagline: string) => (isEn && PLAN_TAGLINE_MAP[tagline] ? PLAN_TAGLINE_MAP[tagline] : tagline);
   const getChannelText = (text?: string) => (!text ? '' : (isEn && CHANNEL_TEXT_EN[text] ? CHANNEL_TEXT_EN[text] : text));
-  const getInvoiceText = (text: string) => (isEn ? INVOICE_TEXT_EN[text] || text : INVOICE_TEXT_ID[text] || text);
+  const getInvoiceText = (raw: string) => {
+    const text = toKroomoneyLabel(raw);
+    return isEn ? INVOICE_TEXT_EN[text] || text : INVOICE_TEXT_ID[text] || text;
+  };
   const getPlanBadge = (badge?: string) => (!badge ? '' : (isEn && PLAN_BADGE_MAP[badge] ? PLAN_BADGE_MAP[badge] : badge));
-  const getPlanFeature = (feat: string) => {
+  const getPlanFeature = (raw: string) => {
+    // Pembayaran platform hanya lewat Kroomoney; teks paket lama (Midtrans/Duitku) ditampilkan sebagai Kroomoney.
+    const feat = toKroomoneyLabel(raw);
     if (!isEn) return feat;
     const clean = feat.trim();
     if (PLAN_FEATURE_MAP[clean]) return PLAN_FEATURE_MAP[clean];
@@ -1019,7 +1024,7 @@ export const BillingPage: React.FC<BillingPageProps> = ({
                     cycle: isEn ? 'Yearly' : 'Tahunan',
                     date: new Date(s.paidAt).toLocaleDateString(isEn ? 'en-US' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
                     amount: s.amount,
-                    status: s.status === 'paid' ? (isEn ? 'Paid (Midtrans)' : 'Lunas (Midtrans)') : s.status,
+                    status: s.status === 'paid' ? (isEn ? 'Paid (Kroomoney)' : 'Lunas (Kroomoney)') : s.status,
                   }))
                 );
               }

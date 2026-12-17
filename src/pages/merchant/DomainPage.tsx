@@ -355,7 +355,7 @@ export const DomainPage: React.FC<DomainPageProps> = ({
       setIsPaying(false);
       setAlert({
         type: 'error',
-        message: (isEn ? 'Failed to launch Midtrans checkout: ' : 'Gagal membuka pembayaran Midtrans: ') + (err?.message || ''),
+        message: (isEn ? 'Failed to open the Kroomoney payment: ' : 'Gagal membuka pembayaran Kroomoney: ') + (err?.message || ''),
       });
     }
   };
@@ -810,7 +810,7 @@ export const DomainPage: React.FC<DomainPageProps> = ({
                       </>
                     ) : (
                       <>
-                        <CreditCard className="w-4 h-4" /> {isEn ? 'Pay via Midtrans' : 'Bayar via Midtrans'}
+                        <CreditCard className="w-4 h-4" /> {isEn ? 'Pay via Kroomoney' : 'Bayar via Kroomoney'}
                       </>
                     )}
                   </button>

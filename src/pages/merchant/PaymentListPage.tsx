@@ -14,12 +14,7 @@ import {
   HelpCircle,
   Image as ImageIcon,
 } from 'lucide-react';
-import {
-  paymentChannelService,
-  PaymentChannel,
-  getLocalizedChannelDescription,
-  getLocalizedChannelName,
-} from '../../services/paymentChannelService';
+import { useKroomoneyMethods } from '../../components/payment/KroomoneyPayment';
 import { Breadcrumb } from '../../components/common/Breadcrumb';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Store, StorePaymentConfig } from '../../types';
@@ -155,11 +150,11 @@ export const PaymentListPage: React.FC<PaymentListPageProps> = ({
     currentConfig.enablePaymentGateway ?? true
   );
 
-  // Gateway channels & search filter
-  const [channels, setChannels] = useState<PaymentChannel[]>(() => paymentChannelService.getChannels());
+  // Metode pembayaran online = daftar asli dari Kroomoney (biaya per metode untuk contoh tagihan).
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<'all' | string>('all');
   const [isMasterActive, setIsMasterActive] = useState(currentConfig.enablePaymentGateway ?? true);
+  const KM_SAMPLE_AMOUNT = 100000;
+  const km = useKroomoneyMethods({ amount: KM_SAMPLE_AMOUNT, enabled: isGatewayEnabledOnPlatform });
 
   const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -168,59 +163,16 @@ export const PaymentListPage: React.FC<PaymentListPageProps> = ({
     if (!hasUnsavedChanges) setHasUnsavedChanges(true);
   };
 
-  // Filter channels based on search and category
-  const filteredChannels = useMemo(() => {
-    let result = channels;
-
-    if (selectedCategory !== 'all') {
-      result = result.filter((c) => c.category === selectedCategory);
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter((c) => {
-        const localizedName = getLocalizedChannelName(c.id, c.name, language).toLowerCase();
-        const localizedDesc = getLocalizedChannelDescription(c.id, c.description, language).toLowerCase();
-        return (
-          c.name.toLowerCase().includes(q) ||
-          c.description.toLowerCase().includes(q) ||
-          localizedName.includes(q) ||
-          localizedDesc.includes(q) ||
-          c.categoryLabel.toLowerCase().includes(q) ||
-          c.id.toLowerCase().includes(q)
-        );
-      });
-    }
-
-    return result;
-  }, [channels, searchQuery, selectedCategory, language]);
-
-  const activeGatewayCount = useMemo(() => {
-    if (!enablePaymentGateway || !isGatewayEnabledOnPlatform) return 0;
-    return channels.filter((c) => c.isEnabled).length;
-  }, [channels, enablePaymentGateway, isGatewayEnabledOnPlatform]);
-
-  const handleToggleChannel = (id: string) => {
-    const { channels: updated, updatedItem } = paymentChannelService.toggleChannel(id);
-    setChannels(updated);
-    markDirty();
-    if (onShowNotification && updatedItem) {
-      const displayName = getLocalizedChannelName(updatedItem.id, updatedItem.name, language);
-      onShowNotification(
-        isEn
-          ? `${displayName} ${updatedItem.isEnabled ? 'enabled' : 'disabled'}`
-          : `${displayName} ${updatedItem.isEnabled ? 'diaktifkan' : 'dinonaktifkan'}`,
-        'info'
-      );
-    }
-  };
+  const filteredMethods = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return km.methods;
+    return km.methods.filter((m) => `${m.name} ${m.group || ''} ${m.code}`.toLowerCase().includes(q));
+  }, [km.methods, searchQuery]);
 
   const handleToggleMaster = () => {
     const nextState = !isMasterActive;
     setIsMasterActive(nextState);
     setEnablePaymentGateway(nextState);
-    const updated = paymentChannelService.setAllChannels(nextState);
-    setChannels(updated);
     markDirty();
   };
 
@@ -272,122 +224,6 @@ export const PaymentListPage: React.FC<PaymentListPageProps> = ({
       }
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  // Render official payment logo
-  const renderChannelLogo = (id: string, iconCode: string) => {
-    switch (iconCode) {
-      case 'QRIS':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-white border border-[#E5E0DD] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <path d="M12 8h8v8h-8zM14 10h4v4h-4zM12 28h8v8h-8zM14 30h4v4h-4zM32 8h8v8h-8zM34 10h4v4h-4z" fill="#ED1C24" />
-              <rect x="23" y="14" width="4" height="16" fill="#1F1F1F" />
-              <rect x="29" y="22" width="6" height="4" fill="#ED1C24" />
-              <text x="68" y="28" textAnchor="middle" fill="#ED1C24" fontWeight="900" fontSize="20" letterSpacing="0.5" fontFamily="Arial, Helvetica, sans-serif">QRIS</text>
-            </svg>
-          </div>
-        );
-
-      case 'GOPAY':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#00AED6] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <circle cx="22" cy="22.5" r="9" fill="#FFFFFF" />
-              <circle cx="22" cy="22.5" r="4.5" fill="#00AED6" />
-              <text x="62" y="28" textAnchor="middle" fill="#FFFFFF" fontWeight="900" fontSize="18" letterSpacing="-0.5" fontFamily="Arial, Helvetica, sans-serif">gopay</text>
-            </svg>
-          </div>
-        );
-
-      case 'SHOPEE':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#EE4D2D] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <path d="M16 15v-2a4 4 0 0 1 8 0v2h2v14a2 2 0 0 1-2 2H16a2 2 0 0 1-2-2V15h2zm2-2a2 2 0 0 1 4 0v2h-4v-2z" fill="#FFFFFF" />
-              <path d="M19 21c0-.8.7-1.3 1.5-1.3s1.5.5 1.5 1.3c0 1.2-3 1.3-3 2.8 0 .8.7 1.4 1.5 1.4.9 0 1.6-.6 1.6-1.4" stroke="#EE4D2D" strokeWidth="1" fill="none" />
-              <text x="63" y="27" textAnchor="middle" fill="#FFFFFF" fontWeight="900" fontSize="15" letterSpacing="-0.3" fontFamily="Arial, Helvetica, sans-serif">Shopee</text>
-            </svg>
-          </div>
-        );
-
-      case 'BCA':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#003B70] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <path d="M14 12c-4 3-6 7-6 11s2 8 6 11l4-3c-3-2-4-5-4-8s1-6 4-8l-4-3z" fill="#FFFFFF" opacity="0.6" />
-              <text x="56" y="29" textAnchor="middle" fill="#FFFFFF" fontWeight="900" fontSize="24" letterSpacing="1.5" fontFamily="Arial, Helvetica, sans-serif">BCA</text>
-            </svg>
-          </div>
-        );
-
-      case 'MANDIRI':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#003D79] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <path d="M72 10c-5 0-9 2-11 6 3-1 5-1 8-1 6 0 10 3 10 8 0 6-5 10-11 10-5 0-9-2-11-6 3 1 6 1 8 1 6 0 11-4 11-10 0-5-4-8-9-8z" fill="#F3B229" />
-              <text x="36" y="28" textAnchor="middle" fill="#FFFFFF" fontWeight="800" fontSize="16" letterSpacing="-0.2" fontFamily="Arial, Helvetica, sans-serif">mandırı</text>
-            </svg>
-          </div>
-        );
-
-      case 'BNI':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#005E6A] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <text x="42" y="29" textAnchor="middle" fill="#FFFFFF" fontWeight="900" fontSize="22" letterSpacing="1" fontFamily="Arial, Helvetica, sans-serif">BNI</text>
-              <path d="M74 13l8-5v20l-8 5z" fill="#F15A24" />
-            </svg>
-          </div>
-        );
-
-      case 'BRI':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#00529C] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <text x="50" y="30" textAnchor="middle" fill="#FFFFFF" fontWeight="900" fontSize="25" letterSpacing="1" fontFamily="Arial, Helvetica, sans-serif">BRI</text>
-            </svg>
-          </div>
-        );
-
-      case 'PERMATA':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#008850] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <path d="M15 22.5l7-7 7 7-7 7z" fill="#00D06C" />
-              <path d="M22 15.5l7 7-7 7-7-7z" fill="#8DC63F" opacity="0.85" />
-              <text x="64" y="28" textAnchor="middle" fill="#FFFFFF" fontWeight="800" fontSize="14" letterSpacing="-0.3" fontFamily="Arial, Helvetica, sans-serif">Permata</text>
-            </svg>
-          </div>
-        );
-
-      case 'CIMB':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#7F1416] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <polygon points="12,14 24,22.5 12,31" fill="#ED1C24" />
-              <text x="58" y="28" textAnchor="middle" fill="#FFFFFF" fontWeight="900" fontSize="18" letterSpacing="0.5" fontFamily="Arial, Helvetica, sans-serif">CIMB</text>
-            </svg>
-          </div>
-        );
-
-      case 'CARD':
-        return (
-          <div className="w-14 h-9 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] flex items-center justify-center p-1 shrink-0 shadow-2xs">
-            <svg viewBox="0 0 100 45" className="w-full h-full object-contain">
-              <circle cx="42" cy="22.5" r="13" fill="#EB001B" />
-              <circle cx="58" cy="22.5" r="13" fill="#F79E1B" fillOpacity="0.9" />
-            </svg>
-          </div>
-        );
-
-      default:
-        return (
-          <div className="w-14 h-9 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center font-bold text-xs shrink-0 border border-[#E5E0DD]">
-            {iconCode || 'VA'}
-          </div>
-        );
     }
   };
 
@@ -686,7 +522,7 @@ export const PaymentListPage: React.FC<PaymentListPageProps> = ({
       </div>
 
       {/* ========================================================================= */}
-      {/* KARTU 3: PAYMENT GATEWAY OTOMATIS (MIDTRANS & DUITKU)                     */}
+      {/* KARTU 3: PAYMENT GATEWAY OTOMATIS (KROOMONEY)                              */}
       {/* ========================================================================= */}
       {!isGatewayEnabledOnPlatform ? (
         <div className="bg-amber-50/75 border border-amber-300 rounded-2xl p-5 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
@@ -709,9 +545,17 @@ export const PaymentListPage: React.FC<PaymentListPageProps> = ({
               <CreditCard className="w-5 h-5 text-[#66000E]" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-bold text-[#241A1A]">Payment Gateway</h2>
+              <h2 className="text-sm sm:text-base font-bold text-[#241A1A]">
+                {isEn ? 'Online Payment (Kroomoney)' : 'Pembayaran Online (Kroomoney)'}
+              </h2>
               <p className="text-xs text-[#706866] mt-0.5">
-                {isEn ? `${activeGatewayCount} of ${channels.length} methods active` : `${activeGatewayCount} dari ${channels.length} metode aktif`}
+                {!enablePaymentGateway
+                  ? isEn ? 'Disabled for your store' : 'Dinonaktifkan untuk toko Anda'
+                  : km.loading
+                  ? isEn ? 'Loading payment methods…' : 'Memuat metode pembayaran…'
+                  : isEn
+                  ? `${km.methods.length} methods available to buyers`
+                  : `${km.methods.length} metode tersedia untuk pembeli`}
               </p>
             </div>
           </div>
@@ -722,117 +566,88 @@ export const PaymentListPage: React.FC<PaymentListPageProps> = ({
               type="button"
               onClick={handleToggleMaster}
               role="switch"
-              aria-checked={isMasterActive && activeGatewayCount > 0}
+              aria-checked={isMasterActive}
+              aria-label={isEn ? 'Kroomoney online payment' : 'Pembayaran online Kroomoney'}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                isMasterActive && activeGatewayCount > 0 ? 'bg-[#66000E]' : 'bg-[#D1C9C5]'
+                isMasterActive ? 'bg-[#66000E]' : 'bg-[#D1C9C5]'
               }`}
-              title={
-                isMasterActive
-                  ? isEn
-                    ? 'Disable Gateway'
-                    : 'Nonaktifkan Gateway'
-                  : isEn
-                  ? 'Enable Gateway'
-                  : 'Aktifkan Gateway'
-              }
+              title={isMasterActive ? (isEn ? 'Disable online payment' : 'Nonaktifkan pembayaran online') : isEn ? 'Enable online payment' : 'Aktifkan pembayaran online'}
             >
               <span
                 className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  isMasterActive && activeGatewayCount > 0 ? 'translate-x-5' : 'translate-x-0'
+                  isMasterActive ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
             </button>
           </div>
         </div>
 
-        {/* Daftar Channel Gateway */}
+        {/* Daftar metode dari Kroomoney (hanya tampilan; diatur oleh Kroomoney) */}
         <div className="border-t border-[#E5E0DD] bg-[#FAF7F7] p-4 sm:p-5 space-y-4">
-          {/* Search & Category Filter Controls */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#706866] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder={
-                  isEn
-                    ? 'Search (e.g. BCA, GoPay)...'
-                    : 'Cari (contoh: BCA, GoPay)...'
-                }
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#E5E0DD] bg-white text-xs sm:text-sm text-[#241A1A] placeholder:text-[#706866] focus:outline-none focus:ring-2 focus:ring-[#66000E]/20 focus:border-[#66000E] transition"
-              />
-            </div>
+          <p className="text-[11px] text-[#706866] leading-relaxed">
+            {isEn
+              ? 'Buyers pay through Kroomoney, LapakQ\'s payment gateway. Payments are confirmed automatically and the order is marked paid. The methods below are provided by Kroomoney; fees are shown for a sample bill of Rp100.000.'
+              : 'Pembeli membayar lewat Kroomoney, payment gateway LapakQ. Pembayaran dikonfirmasi otomatis dan pesanan langsung berstatus lunas. Metode di bawah disediakan Kroomoney; biaya ditampilkan untuk contoh tagihan Rp100.000.'}
+            {km.sandbox && (
+              <span className="ml-1 font-semibold text-amber-700">{isEn ? '(Sandbox mode)' : '(Mode sandbox)'}</span>
+            )}
+          </p>
 
-            <SearchableSelect
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="py-2 px-3 rounded-xl border border-[#E5E0DD] bg-white text-xs font-semibold text-[#241A1A] focus:outline-none focus:border-[#66000E] cursor-pointer"
-            >
-              <option value="all">
-                {isEn ? `All Categories (${channels.length})` : `Semua Kategori (${channels.length})`}
-              </option>
-              <option value="virtual_account">Virtual Account (Bank)</option>
-              <option value="qris_ewallet">{isEn ? 'Dynamic QRIS & E-Wallet' : 'QRIS Dinamis & E-Wallet'}</option>
-              <option value="credit_card">{isEn ? 'Credit Card' : 'Kartu Kredit'}</option>
-              <option value="retail_paylater">{isEn ? 'Retail & PayLater' : 'Gerai Retail & PayLater'}</option>
-            </SearchableSelect>
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#706866] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder={isEn ? 'Search (e.g. BCA, QRIS)...' : 'Cari (contoh: BCA, QRIS)...'}
+              aria-label={isEn ? 'Search payment methods' : 'Cari metode pembayaran'}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 rounded-xl border border-[#E5E0DD] bg-white text-xs sm:text-sm text-[#241A1A] placeholder:text-[#706866] focus:outline-none focus:ring-2 focus:ring-[#66000E]/20 focus:border-[#66000E] transition"
+            />
           </div>
 
-          {/* List of Channels */}
-          {filteredChannels.length === 0 ? (
+          {km.loading ? (
+            <div className="p-8 flex items-center justify-center gap-2 text-xs text-[#706866] bg-white rounded-xl border border-[#E5E0DD]">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              {isEn ? 'Loading Kroomoney methods…' : 'Memuat metode Kroomoney…'}
+            </div>
+          ) : km.error ? (
+            <div className="p-6 text-center bg-white rounded-xl border border-[#E5E0DD] space-y-2">
+              <AlertCircle className="w-6 h-6 text-amber-600 mx-auto" />
+              <p className="text-xs font-semibold text-[#241A1A]">
+                {isEn ? 'Could not load Kroomoney payment methods.' : 'Metode pembayaran Kroomoney gagal dimuat.'}
+              </p>
+              <button type="button" onClick={km.reload} className="text-xs font-semibold text-[#66000E] hover:underline">
+                {isEn ? 'Try again' : 'Coba lagi'}
+              </button>
+            </div>
+          ) : filteredMethods.length === 0 ? (
             <div className="p-8 text-center bg-white rounded-xl border border-[#E5E0DD]">
               <Search className="w-8 h-8 text-[#706866] mx-auto mb-2 opacity-50" />
               <p className="text-xs font-semibold text-[#241A1A]">
-                {isEn ? 'No payment methods found' : 'Metode pembayaran tidak ditemukan'}
+                {km.methods.length === 0
+                  ? isEn ? 'Kroomoney chooses the method on its payment page.' : 'Metode dipilih pembeli di halaman pembayaran Kroomoney.'
+                  : isEn ? 'No payment methods found' : 'Metode pembayaran tidak ditemukan'}
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {filteredChannels.map((channel) => {
-                const displayName = getLocalizedChannelName(channel.id, channel.name, language);
-                const displayDesc = getLocalizedChannelDescription(channel.id, channel.description, language);
-                const isChannelActive = enablePaymentGateway && channel.isEnabled;
-
-                return (
-                  <div
-                    key={channel.id}
-                    className={`p-3 rounded-xl border transition-all duration-150 flex items-center justify-between gap-3 bg-white ${
-                      isChannelActive
-                        ? 'border-[#E5E0DD] hover:border-[#66000E]/40 shadow-2xs'
-                        : 'border-[#E5E0DD]/60 opacity-70 bg-[#FCFBFB]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {renderChannelLogo(channel.id, channel.iconCode)}
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-[#241A1A] leading-snug truncate">
-                          {displayName}
-                        </h4>
-                        <p className="text-[10px] text-[#706866] line-clamp-1">{displayDesc}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleChannel(channel.id)}
-                        role="switch"
-                        aria-checked={isChannelActive}
-                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          isChannelActive ? 'bg-[#66000E]' : 'bg-[#D1C9C5]'
-                        }`}
-                      >
-                          <span
-                            className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                              isChannelActive ? 'translate-x-4' : 'translate-x-0'
-                            }`}
-                          />
-                        </button>
-                    </div>
+            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${enablePaymentGateway ? '' : 'opacity-60'}`}>
+              {filteredMethods.map((m) => (
+                <div key={m.code} className="p-3 rounded-xl border border-[#E5E0DD] bg-white flex items-center gap-3 shadow-2xs">
+                  <div className="w-14 h-9 rounded-lg bg-white border border-[#E5E0DD] flex items-center justify-center p-1 shrink-0">
+                    {m.image ? (
+                      <img src={m.image} alt={m.name} className="max-w-full max-h-full object-contain" loading="lazy" />
+                    ) : (
+                      <CreditCard className="w-4 h-4 text-[#706866]" />
+                    )}
                   </div>
-                );
-              })}
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-bold text-[#241A1A] leading-snug truncate">{m.name}</h4>
+                    <p className="text-[10px] text-[#706866] truncate">
+                      {[m.group, m.fee > 0 ? (isEn ? `Fee Rp${m.fee.toLocaleString('id-ID')}` : `Biaya Rp${m.fee.toLocaleString('id-ID')}`) : isEn ? 'No fee' : 'Tanpa biaya'].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

@@ -491,7 +491,7 @@ export const StoreLayoutSetupWizard: React.FC<StoreLayoutSetupWizardProps> = ({
                 </div>
                 <div className={`flex items-center gap-2.5 transition-colors ${generationStage >= 3 ? 'text-emerald-700 font-semibold' : 'text-gray-400'}`}>
                   <CheckCircle2 className={`w-4 h-4 ${generationStage >= 3 ? 'text-emerald-600' : 'text-gray-300'}`} />
-                  <span>{t('wizard_stage_3', 'Menyinkronkan katalog produk & gateway pembayaran otomatis Midtrans')}</span>
+                  <span>{t('wizard_stage_3', 'Menyinkronkan katalog produk & pembayaran otomatis Kroomoney')}</span>
                 </div>
                 <div className={`flex items-center gap-2.5 transition-colors ${generationStage >= 4 ? 'text-emerald-700 font-semibold' : 'text-gray-400'}`}>
                   <CheckCircle2 className={`w-4 h-4 ${generationStage >= 4 ? 'text-emerald-600' : 'text-gray-300'}`} />
