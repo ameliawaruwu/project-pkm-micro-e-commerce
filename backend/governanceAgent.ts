@@ -36,7 +36,7 @@ import {
   type ProposalAction,
 } from './governanceController';
 import { prepareDirectAction, type DirectActionPreview } from './governanceActions';
-import { agentRoundConfig, isAgentTimeout, withTransientRetry, isQuotaExceeded, FINAL_ROUND_NOTE } from './agentBudget';
+import { agentRoundConfig, isAgentTimeout, isQuotaExceeded, FINAL_ROUND_NOTE, callModel, newModelState } from './agentBudget';
 
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 12;
@@ -480,7 +480,7 @@ export async function runAgent(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const ai = getGeminiClient();
   if (!ai) return { status: 503, body: { success: false, code: 'agent_not_configured', message: 'Asisten AI belum dikonfigurasi di server.' } };
-  const model = (process.env.GEMINI_MODEL || 'gemini-3.5-flash').trim();
+  const modelState = newModelState();
 
   const contents: Content[] = history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
   const trace: ToolTrace[] = [];
@@ -491,8 +491,8 @@ export async function runAgent(
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       let final = false;
-      const resp = await withTransientRetry(startedAt, () => {
-        const r = agentRoundConfig(startedAt, round, MAX_TOOL_ROUNDS, toolsFor(scope));
+      const resp = await callModel(startedAt, modelState, (model, capMs) => {
+        const r = agentRoundConfig(startedAt, round, MAX_TOOL_ROUNDS, toolsFor(scope), capMs);
         final = r.final;
         const config = r.config;
         return ai.models.generateContent({
@@ -510,7 +510,7 @@ export async function runAgent(
         const reply = (resp.text || '').trim();
         return {
           status: 200,
-          body: { success: true, reply: reply || (language === 'en' ? 'No answer was produced.' : 'Tidak ada jawaban yang dihasilkan.'), ...extra(), model },
+          body: { success: true, reply: reply || (language === 'en' ? 'No answer was produced.' : 'Tidak ada jawaban yang dihasilkan.'), ...extra(), model: modelState.model },
         };
       }
       const modelParts: Part[] = resp.candidates?.[0]?.content?.parts || calls.map((c) => ({ functionCall: c }));
