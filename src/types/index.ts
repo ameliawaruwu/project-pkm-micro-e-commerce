@@ -315,6 +315,8 @@ export interface StorePaymentConfig {
   manualInstructions?: string;
   enablePaymentGateway: boolean;
   gatewayProvider?: 'midtrans' | 'duitku';
+  /** Kode metode Kroomoney yang dinonaktifkan toko (metode lain aktif). */
+  disabledGatewayMethods?: string[];
 }
 
 export interface Store {

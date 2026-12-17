@@ -53,6 +53,17 @@ async function storeOwnerCustomer(storeId: string | null) {
   return r.rows[0] || null;
 }
 
+/** Metode Kroomoney yang dinonaktifkan merchant (theme_settings.paymentConfig.disabledGatewayMethods). */
+async function isMethodDisabledByStore(storeId: string | null, method: string): Promise<boolean> {
+  if (!storeId) return false;
+  const r = await pool.query(
+    `SELECT COALESCE(theme_settings->'paymentConfig'->'disabledGatewayMethods', '[]'::jsonb) ? $2 AS disabled
+       FROM stores WHERE id = $1 LIMIT 1`,
+    [storeId, method]
+  );
+  return Boolean(r.rows[0]?.disabled);
+}
+
 /** Data pelanggan & nama layanan untuk ID tagihan (dari database). */
 async function describeBillable(externalId: string): Promise<BillableInfo | null> {
   if (/^(DOM-|INV-DOM)/.test(externalId)) {
@@ -223,6 +234,9 @@ export function createKroomoneyRouter(settle: SettleFn): Router {
       }
       const info = await describeBillable(id);
       if (!info) return res.status(404).json({ success: false, message: 'Tagihan tidak ditemukan.' });
+      if (method && info.kind === 'order' && (await isMethodDisabledByStore(info.storeId, method))) {
+        return res.status(400).json({ success: false, message: 'Metode pembayaran ini tidak diaktifkan oleh toko.' });
+      }
 
       const payload: Record<string, unknown> = {
         external_transaction_id: id,

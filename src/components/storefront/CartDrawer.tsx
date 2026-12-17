@@ -129,7 +129,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     cartService.getTotal(items) -
     voucher.discount +
     (selectedBiteshipRate ? selectedBiteshipRate.price : selectedRate ? selectedRate.cost : items.length > 0 ? 15000 : 0);
-  const kmMethods = useKroomoneyMethods({ amount: kmAmount, enabled: isOpen && step === 'checkout' && items.length > 0 });
+  const kmMethods = useKroomoneyMethods({
+    amount: kmAmount,
+    enabled: isOpen && step === 'checkout' && items.length > 0,
+    exclude: store?.paymentConfig?.disabledGatewayMethods,
+  });
   const selectedMethod = kmMethods.methods.find((m) => m.code === selectedChannelId) || null;
   useEffect(() => {
     if (kmMethods.methods.length > 0 && !kmMethods.methods.some((m) => m.code === selectedChannelId)) {
