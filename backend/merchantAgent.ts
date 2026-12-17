@@ -20,6 +20,7 @@ import { pool, safeIdentifier } from './publicApiController';
 import { requireStoreManager } from './sessionAuth';
 import { fail, hitLimit } from './governanceController';
 import { getGeminiClient } from './governanceAgent';
+import { agentRoundConfig, isAgentTimeout, withTransientRetry, isQuotaExceeded, FINAL_ROUND_NOTE } from './agentBudget';
 
 const MAX_TOOL_ROUNDS = 6;
 const MAX_HISTORY = 12;
@@ -399,18 +400,25 @@ async function chatHandler(req: Request, res: Response) {
   const trace: { name: string; ok: boolean }[] = [];
   const proposals: MerchantProposal[] = [];
 
+  // Batas waktu total di bawah 100 dtk Cloudflare; ronde akhir dipaksa menjawab tanpa tool (agentBudget.ts).
+  const startedAt = Date.now();
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const resp = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: systemPrompt(storeName, language),
-          temperature: 0.3,
-          tools: round < MAX_TOOL_ROUNDS ? [{ functionDeclarations: TOOL_DECLARATIONS }] : undefined,
-        },
+      let final = false;
+      const resp = await withTransientRetry(startedAt, () => {
+        const r = agentRoundConfig(startedAt, round, MAX_TOOL_ROUNDS, TOOL_DECLARATIONS);
+        final = r.final;
+        return ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: systemPrompt(storeName, language) + (final ? `\n${FINAL_ROUND_NOTE}` : ''),
+            temperature: 0.3,
+            ...r.config,
+          },
+        });
       });
-      const calls = resp.functionCalls || [];
+      const calls = final ? [] : resp.functionCalls || [];
       if (!calls.length) {
         const reply = (resp.text || '').trim();
         return res.json({
@@ -442,8 +450,13 @@ async function chatHandler(req: Request, res: Response) {
     }
     return fail(res, 502, 'agent_no_answer', 'Asisten tidak menghasilkan jawaban.');
   } catch (err: any) {
-    console.error('[merchant agent] error:', err?.message);
-    return res.status(502).json({ success: false, code: 'agent_error', message: 'Asisten AI sedang tidak dapat dihubungi.', toolCalls: trace, proposals });
+    const timeout = isAgentTimeout(err);
+    const quota = !timeout && isQuotaExceeded(err);
+    console.error(`[merchant agent] ${timeout ? 'timeout' : quota ? 'quota' : 'error'} setelah ${Date.now() - startedAt} ms:`, quota ? 'kuota Gemini habis (429)' : err?.message);
+    const extra = { toolCalls: trace, proposals };
+    if (quota) return res.status(503).json({ success: false, code: 'agent_quota', message: 'Kuota harian Asisten AI sudah habis.', ...extra });
+    if (timeout) return res.status(504).json({ success: false, code: 'agent_timeout', message: 'Asisten AI terlalu lama menjawab.', ...extra });
+    return res.status(502).json({ success: false, code: 'agent_error', message: 'Asisten AI sedang tidak dapat dihubungi.', ...extra });
   }
 }
 
