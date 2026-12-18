@@ -21,7 +21,7 @@ import type { Request, Response } from 'express';
 import { GoogleGenAI, Type, type Content, type FunctionDeclaration, type Part } from '@google/genai';
 import { pool } from './publicApiController';
 import { requireSession, type SessionUser } from './sessionAuth';
-import { maskPersonalData, type MaskCounts, type MaskKind } from './personalDataMask';
+import { maskPersonalData, cleanTextForModel, type MaskCounts, type MaskKind } from './personalDataMask';
 import { agentRoundConfig, isAgentTimeout, withTransientRetry, isQuotaExceeded, FINAL_ROUND_NOTE } from './agentBudget';
 
 export { maskPersonalData } from './personalDataMask';
@@ -512,9 +512,6 @@ export async function runTool(scope: Scope, name: string, args: Record<string, a
 // Data tool -> model: disamarkan & dinetralkan
 // ---------------------------------------------------------------------------
 
-// Penanda peran/instruksi yang sering dipakai untuk menyusupkan perintah lewat teks merchant.
-const INJECTION_MARKERS = /<\|[^|]{0,40}\|>|\b(?:system|assistant|model|developer)\s*:/gi;
-
 /**
  * Teks bebas di hasil tool (nama/deskripsi produk, nama toko, catatan kurasi) ditulis merchant.
  * Sebelum dikirim ke model: data pribadi disamarkan (maskPersonalData) dan penanda peran
@@ -522,7 +519,7 @@ const INJECTION_MARKERS = /<\|[^|]{0,40}\|>|\b(?:system|assistant|model|develope
  */
 export function sanitizeForModel(value: unknown, depth = 0): unknown {
   if (typeof value === 'string') {
-    return maskPersonalData(value).text.replace(INJECTION_MARKERS, '[...]');
+    return cleanTextForModel(value);
   }
   if (depth > 6 || value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((v) => sanitizeForModel(v, depth + 1));

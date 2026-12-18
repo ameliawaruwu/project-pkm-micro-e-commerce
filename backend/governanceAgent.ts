@@ -10,7 +10,9 @@
  *   setelah pengelola menyetujuinya di Antrean Persetujuan.
  *
  * Privasi: hasil tool hanya berisi agregat, ID, dan nama toko/produk (data bisnis publik);
- * tidak ada nama/kontak pembeli, email/telepon pemilik, rekening, atau isi tiket.
+ * tidak ada nama/kontak pembeli, email/telepon pemilik, atau rekening. Teks bebas di hasil tool
+ * (isi tiket, nama, catatan) dan pesan pengguna disamarkan (backend/personalDataMask.ts) serta
+ * penanda peran dinetralkan sebelum dikirim ke model.
  * Kunci API hanya di env server: GEMINI_API_KEY (opsional GEMINI_MODEL, default gemini-3.5-flash).
  */
 import type { Request, Response } from 'express';
@@ -36,6 +38,7 @@ import {
   type ProposalAction,
 } from './governanceController';
 import { prepareDirectAction, type DirectActionPreview } from './governanceActions';
+import { maskPersonalData, sanitizeTextFields } from './personalDataMask';
 import { agentRoundConfig, isAgentTimeout, withTransientRetry, isQuotaExceeded, FINAL_ROUND_NOTE } from './agentBudget';
 
 const MAX_TOOL_ROUNDS = 6;
@@ -189,12 +192,6 @@ type ProposalOut = { id: string; actionType: ProposalAction; storeId: string | n
 type DirectOut = { token: string; preview: DirectActionPreview };
 export type AgentOutputs = { proposals: ProposalOut[]; actions: DirectOut[]; reports: { days: number }[] };
 
-/** Samarkan email & nomor telepon di teks bebas sebelum dikirim ke model. */
-const redact = (s: unknown) =>
-  String(s ?? '')
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
-    .replace(/(\+?62|0)8[\d\s-]{7,14}\d/g, '[telepon]');
-
 export async function runTool(scope: GovScope, name: string, args: Record<string, any>, out: AgentOutputs): Promise<unknown> {
   const community = scope.communityId;
   const proposals = out.proposals;
@@ -303,13 +300,13 @@ export async function runTool(scope: GovScope, name: string, args: Record<string
         ticket_number: r.ticket_number,
         store_name: r.store_name,
         community_name: r.community_name,
-        subject: redact(r.subject).slice(0, 200),
+        subject: String(r.subject ?? '').slice(0, 200),
         category: r.category,
         priority: r.priority,
         status: r.status,
         created_at: r.created_at,
-        description: redact(r.description).slice(0, 1500),
-        last_admin_response: r.admin_response ? redact(r.admin_response).slice(0, 800) : null,
+        description: String(r.description ?? '').slice(0, 1500),
+        last_admin_response: r.admin_response ? String(r.admin_response).slice(0, 800) : null,
       };
     }
     case 'draft_merchant_message':
@@ -461,7 +458,9 @@ function sanitizeHistory(raw: unknown): ChatMessage[] {
     .filter((m: any) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string')
     .map((m: any) => ({ role: m.role, text: String(m.text).slice(0, MAX_MESSAGE) }))
     .filter((m) => m.text.trim())
-    .slice(-MAX_HISTORY);
+    .slice(-MAX_HISTORY)
+    // Data pribadi yang terketik (atau dikirim ulang browser di giliran assistant) disamarkan sebelum ke model.
+    .map((m) => ({ ...m, text: maskPersonalData(m.text).text }));
 }
 
 let client: GoogleGenAI | null = null;
@@ -530,7 +529,8 @@ export async function runAgent(
           result = { error: 'tool_failed' };
         }
         trace.push({ name, args, ok });
-        responses.push({ functionResponse: { id: call.id, name, response: { result } } });
+        // Teks bebas (isi tiket, nama toko, catatan) disamarkan & dinetralkan; angka/ID tetap.
+        responses.push({ functionResponse: { id: call.id, name, response: { result: sanitizeTextFields(result) } } });
       }
       contents.push({ role: 'user', parts: responses });
     }

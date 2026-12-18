@@ -1,5 +1,6 @@
 /**
- * Penyamar data pribadi untuk Asisten Belanja Komunitas (backend/communityAssistant.ts).
+ * Penyamar data pribadi untuk agen AI: Asisten Belanja Komunitas (backend/communityAssistant.ts)
+ * dan agen Modul Pengelola (backend/governanceAgent.ts).
  * Dipisah ke file sendiri (tanpa import database/AI) agar bisa dites:
  *   npx tsx --test backend/personalDataMask.test.ts
  */
@@ -30,3 +31,28 @@ export function maskPersonalData(text: string): { text: string; counts: MaskCoun
   return { text: out, counts };
 }
 
+
+// Penanda peran/instruksi yang sering dipakai untuk menyusupkan perintah lewat teks merchant.
+const INJECTION_MARKERS = /<\|[^|]{0,40}\|>|\b(?:system|assistant|model|developer)\s*:/gi;
+
+/** Teks bebas tulisan pengguna/merchant sebelum dikirim ke model: data pribadi disamarkan, penanda peran dinetralkan. */
+export function cleanTextForModel(text: string): string {
+  return maskPersonalData(text).text.replace(INJECTION_MARKERS, '[...]');
+}
+
+/**
+ * Bersihkan hanya string di bawah kunci teks bebas (nama, subjek, deskripsi, catatan, alasan, ...).
+ * ID, tanggal, dan angka (termasuk total bigint/numeric yang dikirim pg sebagai string) dibiarkan,
+ * supaya tidak salah disamarkan sebagai nomor rekening.
+ */
+const FREE_TEXT_KEY = /(name|subject|description|response|reason|notes?|title|message|detail|text|comment)$/i;
+
+export function sanitizeTextFields(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || typeof value !== 'object' || value instanceof Date) return value;
+  if (Array.isArray(value)) return value.map((v) => sanitizeTextFields(v, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    out[k] = typeof v === 'string' && FREE_TEXT_KEY.test(k) ? cleanTextForModel(v) : sanitizeTextFields(v, depth + 1);
+  }
+  return out;
+}
