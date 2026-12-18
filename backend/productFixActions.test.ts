@@ -1,6 +1,7 @@
 /**
  * Tes draf perbaikan produk (Asisten Belanja, Sub-Admin Produk).
  * Jalankan: npx tsx --test backend/productFixActions.test.ts
+ * Uji alur penuh dengan database (PGlite): backend/productFixActions.e2e.test.ts
  * Hanya bagian yang tidak butuh database: pembersihan & validasi teks, dan token.
  */
 import { test } from 'node:test';
