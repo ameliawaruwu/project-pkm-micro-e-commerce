@@ -307,10 +307,12 @@ export const curationService = new CurationService();
 /**
  * Draf penilaian dari Asisten Belanja ("Pakai usulan"). Disimpan sementara di sessionStorage
  * lalu dibaca tab Kurasi untuk MENGISI form; penyimpanan tetap lewat tombol "Simpan penilaian".
+ * Tanpa `status` (mis. "Nilai ulang" setelah produk diperbaiki): tab Kurasi hanya membuka produknya
+ * dengan penilaian yang tersimpan, tanpa usulan.
  */
 export interface CurationDraft {
   productId: string;
-  status: CurationStatus;
+  status?: CurationStatus;
   note?: string;
   isFeatured?: boolean;
 }
@@ -339,6 +341,7 @@ export function takeCurationDraft(userId: string | undefined): CurationDraft | n
     if (!raw) return null;
     const d = JSON.parse(raw);
     if (!d || typeof d.productId !== 'string') return null;
+    if (d.status === undefined || d.status === null) return { productId: d.productId };
     if (!['recommended', 'needs_improvement', 'not_recommended'].includes(d.status)) return null;
     return {
       productId: d.productId,

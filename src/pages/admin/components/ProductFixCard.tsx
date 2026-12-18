@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Wand2, Check, X, Pencil, Loader2, ImageOff, CheckCircle2, Clock } from 'lucide-react';
+import { Wand2, Check, X, Pencil, Loader2, ImageOff, CheckCircle2, Clock, ClipboardCheck } from 'lucide-react';
 import {
   communityAssistantService,
   assistantErrorText,
   productFixFieldLabel,
   PRODUCT_FIX_LIMITS,
+  PRODUCTS_CHANGED_EVENT,
   AssistantProductFix,
   ProductFixField,
 } from '../../../services/communityAssistantService';
@@ -19,9 +20,11 @@ export interface ProductFixCardProps {
   isEn: boolean;
   canApply: boolean;
   onStateChange: (state: NonNullable<AssistantProductFix['state']>) => void;
+  /** Setelah diterapkan: buka produk ini di Kurasi Produk untuk dinilai ulang. */
+  onRecurate?: () => void;
 }
 
-export const ProductFixCard: React.FC<ProductFixCardProps> = ({ fix, isEn, canApply, onStateChange }) => {
+export const ProductFixCard: React.FC<ProductFixCardProps> = ({ fix, isEn, canApply, onStateChange, onRecurate }) => {
   const [editing, setEditing] = useState(false);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fix.changes.map((c) => [c.field, c.after])));
   const [busy, setBusy] = useState<'apply' | 'cancel' | null>(null);
@@ -47,6 +50,7 @@ export const ProductFixCard: React.FC<ProductFixCardProps> = ({ fix, isEn, canAp
       const res = await communityAssistantService.applyFix(fix.token, edited);
       setNotified(res.notified);
       onStateChange('applied');
+      window.dispatchEvent(new CustomEvent(PRODUCTS_CHANGED_EVENT, { detail: { productId: fix.productId } }));
     } catch (err: any) {
       const code = err?.code;
       if (code === 'fix_expired' || code === 'product_changed' || code === 'product_not_in_community') onStateChange('expired');
@@ -167,6 +171,22 @@ export const ProductFixCard: React.FC<ProductFixCardProps> = ({ fix, isEn, canAp
           </p>
         )}
       </div>
+
+      {state === 'applied' && canApply && onRecurate && (
+        <div className="px-2.5 py-2 bg-gray-50 flex items-center justify-between gap-2">
+          <span className="text-[10px] text-gray-500">
+            {isEn ? 'The curation result is unchanged until you re-assess it.' : 'Hasil kurasi belum berubah sampai Anda menilai ulang.'}
+          </span>
+          <button
+            type="button"
+            onClick={onRecurate}
+            className="text-[11px] font-semibold text-[#66000E] flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            {isEn ? 'Re-assess in Curation' : 'Nilai ulang di Kurasi'}
+          </button>
+        </div>
+      )}
 
       {state === 'pending' && canApply && (
         <div className="px-2.5 py-2 bg-gray-50 flex flex-wrap items-center justify-end gap-2">

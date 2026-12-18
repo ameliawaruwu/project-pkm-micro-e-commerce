@@ -139,6 +139,13 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
     onProposalApplied?.();
   };
 
+  /** Produk sudah diperbaiki: buka di Kurasi Produk dengan penilaian tersimpan (tanpa usulan) untuk dinilai ulang. */
+  const recurate = (productId: string) => {
+    setCurationDraft(userId, { productId });
+    onNavigate('curation');
+    onProposalApplied?.();
+  };
+
   /** Simpan status kartu draf perbaikan (diterapkan/dibatalkan) di riwayat agar tidak bisa diklik ulang. */
   const setFixState = (msgIndex: number, token: string, state: NonNullable<NonNullable<AssistantMessage['fixes']>[number]['state']>) => {
     setMessages((all) =>
@@ -271,7 +278,14 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
               {m.fixes && m.fixes.length > 0 && (
                 <div className="mt-2 space-y-2">
                   {m.fixes.map((f) => (
-                    <ProductFixCard key={f.token} fix={f} isEn={isEn} canApply={canCurate} onStateChange={(s) => setFixState(i, f.token, s)} />
+                    <ProductFixCard
+                      key={f.token}
+                      fix={f}
+                      isEn={isEn}
+                      canApply={canCurate}
+                      onStateChange={(s) => setFixState(i, f.token, s)}
+                      onRecurate={() => recurate(f.productId)}
+                    />
                   ))}
                 </div>
               )}

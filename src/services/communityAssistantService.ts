@@ -36,6 +36,9 @@ export interface AssistantRecommendation {
 
 export type ProductFixField = 'name' | 'description' | 'category';
 
+/** Dikirim setelah draf perbaikan diterapkan; tab Produk & Kurasi yang terbuka memuat ulang datanya. */
+export const PRODUCTS_CHANGED_EVENT = 'lapakq:products-changed';
+
 /** Draf perbaikan produk dari agen (Sub-Admin Produk). Belum mengubah data sampai "Terapkan". */
 export interface AssistantProductFix {
   token: string;

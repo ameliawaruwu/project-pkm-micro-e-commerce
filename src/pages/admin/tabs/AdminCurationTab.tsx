@@ -36,6 +36,7 @@ import {
   takeCurationDraft,
   CURATION_DRAFT_EVENT,
 } from '../../../services/curationService';
+import { PRODUCTS_CHANGED_EVENT } from '../../../services/communityAssistantService';
 import { formatRupiah } from '../../../utils/formatters';
 
 interface AdminCurationTabProps {
@@ -175,6 +176,14 @@ export const AdminCurationTab: React.FC<AdminCurationTabProps> = ({
     }
   };
 
+  // Produk diperbaiki dari Asisten Belanja saat tab ini terbuka di balik panel: muat ulang daftar.
+  useEffect(() => {
+    const onChanged = () => loadPage();
+    window.addEventListener(PRODUCTS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(PRODUCTS_CHANGED_EVENT, onChanged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [communityId, searchQuery, storeFilter, statusFilter, page]);
+
   useEffect(() => {
     if (!communityId) return;
     openDraftIfAny();
@@ -186,10 +195,12 @@ export const AdminCurationTab: React.FC<AdminCurationTabProps> = ({
   const openProduct = async (p: CurationProduct, draft?: CurationDraft) => {
     const c = p.curation;
     setSelected(p);
-    setFormStatus(draft?.status || c?.status || null);
-    setFormNote(draft ? draft.note || '' : c?.note || '');
-    setFormFeatured(draft ? !!draft.isFeatured : !!c?.isFeatured);
-    setFromAssistant(!!draft);
+    // Draf tanpa status = hanya membuka produk (nilai ulang); form diisi penilaian tersimpan.
+    const proposal = draft?.status ? draft : undefined;
+    setFormStatus(proposal?.status || c?.status || null);
+    setFormNote(proposal ? proposal.note || '' : c?.note || '');
+    setFormFeatured(proposal ? !!proposal.isFeatured : !!c?.isFeatured);
+    setFromAssistant(!!proposal);
     setFormError('');
     setConfirmReset(false);
     setHistory([]);

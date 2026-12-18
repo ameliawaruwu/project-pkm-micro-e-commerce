@@ -7,6 +7,7 @@ import { productService } from '../../../services/productService';
 import { storeService } from '../../../services/storeService';
 import { formatRupiah } from '../../../utils/formatters';
 import { AdminAddProductModal } from './AdminAddProductModal';
+import { PRODUCTS_CHANGED_EVENT } from '../../../services/communityAssistantService';
 
 interface AdminProductsTabProps {
   currentUser?: User | null;
@@ -79,6 +80,10 @@ export const AdminProductsTab: React.FC<AdminProductsTabProps> = ({
 
   useEffect(() => {
     loadAllData();
+    // Produk diperbaiki dari Asisten Belanja saat tab ini terbuka di balik panel: muat ulang.
+    const onChanged = () => loadAllData();
+    window.addEventListener(PRODUCTS_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(PRODUCTS_CHANGED_EVENT, onChanged);
   }, []);
 
   // Map stores by id for fast lookup
