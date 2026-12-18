@@ -179,6 +179,29 @@ export const notificationText = (n: AppNotification, isEn: boolean): Text => {
         ? { title: 'New comment in the Community Portal', body: `${str(d.author, 'A staff member')} commented on "${str(d.title, '')}".` }
         : { title: 'Komentar baru di Portal Komunitas', body: `${str(d.author, 'Staf')} mengomentari "${str(d.title, '')}".` };
     case 'curation_result': {
+      // Perbaikan produk dari Asisten Belanja yang diterapkan Sub-Admin Produk (backend/productFixActions.ts).
+      if (d.kind === 'product_fix') {
+        const FIELD: Record<string, [string, string]> = { name: ['nama', 'name'], description: ['deskripsi', 'description'], category: ['kategori', 'category'] };
+        const fields = (Array.isArray(d.fields) ? d.fields : [])
+          .map((f: unknown) => FIELD[String(f)])
+          .filter(Boolean)
+          .map((x: [string, string]) => (isEn ? x[1] : x[0]))
+          .join(', ');
+        const photo = d.photo_missing === true;
+        return isEn
+          ? {
+              title: 'Product updated by your community',
+              body:
+                `${str(d.community, 'Your community')} improved the ${fields || 'details'} of "${str(d.product)}".` +
+                (photo ? ' Please add a product photo.' : ''),
+            }
+          : {
+              title: 'Produk diperbarui oleh komunitas',
+              body:
+                `${str(d.community, 'Komunitas')} memperbaiki ${fields || 'data'} produk "${str(d.product)}".` +
+                (photo ? ' Mohon tambahkan foto produk.' : ''),
+            };
+      }
       // Hasil kurasi Sub-Admin Produk untuk merchant (20261216_curation_merchant_notification.sql).
       const status = pick(CURATION_RESULT, d.status, isEn);
       const note = typeof d.note === 'string' && d.note.trim() ? d.note.trim() : '';

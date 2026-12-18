@@ -34,6 +34,38 @@ export interface AssistantRecommendation {
   total: number;
 }
 
+export type ProductFixField = 'name' | 'description' | 'category';
+
+/** Draf perbaikan produk dari agen (Sub-Admin Produk). Belum mengubah data sampai "Terapkan". */
+export interface AssistantProductFix {
+  token: string;
+  productId: string;
+  productName: string;
+  storeName: string | null;
+  changes: { field: ProductFixField; before: string; after: string }[];
+  photoMissing: boolean;
+  reason: string | null;
+  expiresAt: string;
+  /** Status lokal kartu (disimpan bersama riwayat chat). */
+  state?: 'pending' | 'applied' | 'cancelled' | 'expired';
+}
+
+/** Batas panjang tiap kolom (sama dengan server, backend/productFixActions.ts). */
+export const PRODUCT_FIX_LIMITS: Record<ProductFixField, { min: number; max: number }> = {
+  name: { min: 4, max: 120 },
+  description: { min: 40, max: 3000 },
+  category: { min: 2, max: 60 },
+};
+
+export function productFixFieldLabel(field: ProductFixField, isEn: boolean): string {
+  const map: Record<ProductFixField, [string, string]> = {
+    name: ['Nama produk', 'Product name'],
+    description: ['Deskripsi', 'Description'],
+    category: ['Kategori', 'Category'],
+  };
+  return isEn ? map[field][1] : map[field][0];
+}
+
 /** Jumlah data pribadi yang disamarkan server dari pertanyaan terakhir. */
 export interface AssistantMaskCounts {
   email: number;
@@ -50,6 +82,7 @@ export interface AssistantMessage {
   toolCalls?: { name: string; ok: boolean }[];
   proposals?: AssistantProposal[];
   recommendations?: AssistantRecommendation[];
+  fixes?: AssistantProductFix[];
 }
 
 export class AssistantError extends Error {
@@ -76,6 +109,11 @@ export function assistantErrorText(err: unknown, isEn: boolean): string {
     http_504: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
     http_524: ['Asisten AI terlalu lama menjawab. Coba pertanyaan yang lebih spesifik.', 'The AI assistant took too long to answer. Try a more specific question.'],
     http_404: ['Layanan Asisten Belanja belum tersedia di server.', 'The Shopping Assistant service is not available on the server yet.'],
+    fix_expired: ['Draf perbaikan sudah kedaluwarsa (15 menit). Minta draf baru ke asisten.', 'The fix draft has expired (15 minutes). Ask the assistant for a new draft.'],
+    product_changed: ['Produk sudah diubah sejak draf dibuat. Minta draf baru ke asisten.', 'The product changed after the draft was made. Ask the assistant for a new draft.'],
+    product_not_in_community: ['Produk tidak lagi termasuk toko binaan komunitas Anda.', 'This product no longer belongs to a member store of your community.'],
+    invalid_value: ['Isi perbaikan belum sesuai: periksa panjang nama (4–120), deskripsi (40–3000), dan kategori (2–60, bukan "Umum").', 'The fix is not valid: check the name (4–120), description (40–3000), and category (2–60, not "General") lengths.'],
+    apply_failed: ['Perbaikan produk gagal diterapkan. Coba lagi.', 'The product fix could not be applied. Please try again.'],
   };
   const hit = map[code];
   if (hit) return isEn ? hit[1] : hit[0];
@@ -114,6 +152,7 @@ export function assistantToolLabel(name: string, isEn: boolean): string {
     list_categories: ['Kategori produk', 'Product categories'],
     recommend_products: ['Daftar rekomendasi', 'Recommendation list'],
     propose_curation: ['Usulan kurasi', 'Curation proposal'],
+    draft_product_fix: ['Draf perbaikan produk', 'Product fix draft'],
   };
   const hit = map[name];
   return hit ? (isEn ? hit[1] : hit[0]) : name;
@@ -128,6 +167,7 @@ export const communityAssistantService = {
     toolCalls: AssistantMessage['toolCalls'];
     proposals: AssistantProposal[];
     recommendations: AssistantRecommendation[];
+    fixes: AssistantProductFix[];
     maskedQuestion?: string;
     masked?: AssistantMaskCounts;
   }> {
@@ -150,8 +190,37 @@ export const communityAssistantService = {
       toolCalls: Array.isArray(json.toolCalls) ? json.toolCalls : [],
       proposals: Array.isArray(json.proposals) ? json.proposals : [],
       recommendations: Array.isArray(json.recommendations) ? json.recommendations : [],
+      fixes: Array.isArray(json.fixes) ? json.fixes.map((f: AssistantProductFix) => ({ ...f, state: 'pending' as const })) : [],
       maskedQuestion: typeof json.maskedQuestion === 'string' ? json.maskedQuestion : undefined,
       masked: json.masked && typeof json.masked === 'object' ? json.masked : undefined,
     };
   },
+
+  /** Terapkan draf perbaikan produk (opsional dengan teks hasil sunting). */
+  async applyFix(token: string, edited: Partial<Record<ProductFixField, string>>): Promise<{ applied: ProductFixField[]; notified: boolean }> {
+    const json = await postFix(`/api/community/assistant/fixes/${encodeURIComponent(token)}/apply`, { edited });
+    return { applied: Array.isArray(json.applied) ? json.applied : [], notified: !!json.notified };
+  },
+
+  async cancelFix(token: string): Promise<void> {
+    await postFix(`/api/community/assistant/fixes/${encodeURIComponent(token)}/cancel`, {});
+  },
 };
+
+async function postFix(url: string, body: unknown): Promise<any> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: sessionHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body),
+  });
+  let json: any = null;
+  try {
+    json = await res.json();
+  } catch {
+    // bukan JSON
+  }
+  if (!res.ok || !json?.success) {
+    throw new AssistantError(json?.code || `http_${res.status}`, res.status, json?.message || `HTTP ${res.status}`);
+  }
+  return json;
+}

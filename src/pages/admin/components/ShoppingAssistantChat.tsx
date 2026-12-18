@@ -11,6 +11,7 @@ import { curationStatusLabel, setCurationDraft } from '../../../services/curatio
 import { formatRupiah } from '../../../utils/formatters';
 import { ASSISTANT_CHAT_PREFIX, userScopedKey } from '../../../utils/communityModuleStorage';
 import { AdminTab } from '../types';
+import { ProductFixCard } from './ProductFixCard';
 
 /**
  * Isi chat Asisten Belanja Komunitas (Modul Komunitas). Dipakai halaman penuh
@@ -98,8 +99,8 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
 
   const suggestions = canCurate
     ? isEn
-      ? ['Which products are still incomplete and not yet assessed?', 'Check the products of one store and propose curation results.', 'Which recommended products are good community picks?']
-      : ['Produk mana yang belum lengkap dan belum dinilai?', 'Periksa produk salah satu toko lalu usulkan hasil kurasinya.', 'Produk direkomendasikan mana yang cocok jadi unggulan komunitas?']
+      ? ['Which products are still incomplete and not yet assessed?', 'Fix product descriptions that are empty or too short.', 'Check the products of one store and propose curation results.']
+      : ['Produk mana yang belum lengkap dan belum dinilai?', 'Perbaiki deskripsi produk yang masih kosong atau terlalu pendek.', 'Periksa produk salah satu toko lalu usulkan hasil kurasinya.']
     : isEn
     ? ['Put together 5 community picks to promote this week.', 'Make a gift bundle under Rp100,000 from member stores.', 'How far along is product curation in my community?']
     : ['Susun 5 produk unggulan untuk dipromosikan minggu ini.', 'Buatkan paket hadiah di bawah Rp100.000 dari toko binaan.', 'Sejauh mana kurasi produk di komunitas saya?'];
@@ -122,7 +123,7 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
         }
         return [
           ...updated,
-          { role: 'assistant', text: res.reply, toolCalls: res.toolCalls, proposals: res.proposals, recommendations: res.recommendations },
+          { role: 'assistant', text: res.reply, toolCalls: res.toolCalls, proposals: res.proposals, recommendations: res.recommendations, fixes: res.fixes },
         ];
       });
     } catch (err) {
@@ -136,6 +137,13 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
     setCurationDraft(userId, { productId: p.productId, status: p.status, note: p.note || undefined, isFeatured: p.isFeatured });
     onNavigate('curation');
     onProposalApplied?.();
+  };
+
+  /** Simpan status kartu draf perbaikan (diterapkan/dibatalkan) di riwayat agar tidak bisa diklik ulang. */
+  const setFixState = (msgIndex: number, token: string, state: NonNullable<NonNullable<AssistantMessage['fixes']>[number]['state']>) => {
+    setMessages((all) =>
+      all.map((m, i) => (i === msgIndex && m.fixes ? { ...m, fixes: m.fixes.map((f) => (f.token === token ? { ...f, state } : f)) } : m))
+    );
   };
 
   // Halaman penuh & panel geser memakai riwayat yang sama (sessionStorage): sinkronkan antar-instans.
@@ -255,6 +263,15 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
                         </button>
                       )}
                     </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Draf perbaikan produk (Sub-Admin Produk): berlaku setelah "Terapkan" */}
+              {m.fixes && m.fixes.length > 0 && (
+                <div className="mt-2 space-y-2">
+                  {m.fixes.map((f) => (
+                    <ProductFixCard key={f.token} fix={f} isEn={isEn} canApply={canCurate} onStateChange={(s) => setFixState(i, f.token, s)} />
                   ))}
                 </div>
               )}

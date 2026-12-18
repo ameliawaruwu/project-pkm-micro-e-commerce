@@ -23,7 +23,7 @@ import { createKroomoneyRouter, kroomoneyWebhookHandlers } from './backend/kroom
 import { fetchKroomoneyPaymentStatus, isKroomoneyConfigured } from './backend/kroomoneyClient';
 import { createGovernanceRouter } from './backend/governanceController';
 import { governanceAgentHandler } from './backend/governanceAgent';
-import { communityAssistantHandler } from './backend/communityAssistant';
+import { communityAssistantHandler, createCommunityAssistantRouter } from './backend/communityAssistant';
 import { createAgentActionsRouter } from './backend/governanceActions';
 import { createNotificationRouter, startNotificationJobs } from './backend/notificationPush';
 
@@ -923,6 +923,8 @@ app.use(
 
 // Modul Komunitas: Asisten Belanja untuk Sub-Admin Utama & Sub-Admin Produk (agen AI, hanya baca).
 app.post('/api/community/assistant/chat', communityAssistantHandler);
+// Draf perbaikan produk dari agen: diterapkan/dibatalkan Sub-Admin Produk (backend/productFixActions.ts).
+app.use('/api/community/assistant', createCommunityAssistantRouter());
 
 // 4b.3 Check Transaction Status
 app.post('/api/duitku/check-status', async (req, res) => {

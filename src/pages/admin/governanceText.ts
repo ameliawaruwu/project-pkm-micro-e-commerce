@@ -61,6 +61,7 @@ const ACTION_LABELS: Record<string, Pair> = {
   'agent.proposal_executed': ['Usulan agen disetujui & dijalankan', 'Agent proposal approved & executed'],
   'agent.proposal_rejected': ['Usulan agen ditolak', 'Agent proposal rejected'],
   'agent.proposal_failed': ['Usulan agen gagal dijalankan', 'Agent proposal failed'],
+  'agent.product_fix': ['Perbaikan produk dari Asisten Belanja diterapkan', 'Shopping Assistant product fix applied'],
 };
 export const actionLabel = (action: string, isEn: boolean) => pick(ACTION_LABELS[action] || [action, action], isEn);
 
