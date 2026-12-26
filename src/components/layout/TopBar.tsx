@@ -12,7 +12,6 @@ import { useLanguage, LanguageSwitchButton } from '../../contexts/LanguageContex
 import { useAuth } from '../../contexts/AuthContext';
 import { ProfileSettingsModal } from '../common/ProfileSettingsModal';
 import { NotificationBell } from '../common/NotificationBell';
-import { MerchantAgentPanel } from '../merchant-agent/MerchantAgentPanel';
 
 interface TopBarProps {
   stores?: StoreType[];
@@ -30,8 +29,8 @@ interface TopBarProps {
   onShowToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
   /** Klik notifikasi: tab tujuan & toko terkait. */
   onNotificationNavigate?: (link: string, storeId: string | null) => void;
-  /** Dipanggil setelah Asisten AI menerapkan perubahan produk. */
-  onAgentDataChanged?: () => void;
+  /** Membuka/menutup panel Asisten AI. */
+  onToggleAgent?: () => void;
 }
 
 /** Foto profil bila ada, selain itu ikon pengguna bawaan. */
@@ -54,11 +53,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSidebar,
   onShowToast,
   onNotificationNavigate,
-  onAgentDataChanged,
+  onToggleAgent,
 }) => {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [agentOpen, setAgentOpen] = useState(false);
   const { t, isEn } = useLanguage();
   const { updateUser } = useAuth();
 
@@ -91,7 +89,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         {user && activeStore?.id && (
           <button
             type="button"
-            onClick={() => setAgentOpen(true)}
+            onClick={onToggleAgent}
             className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#66000E] text-white hover:bg-[#4d000a] transition cursor-pointer min-h-[32px] shadow-2xs"
             title={isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}
             aria-label={isEn ? 'Open AI Store Assistant' : 'Buka Asisten AI Toko'}
@@ -173,17 +171,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
       </div>
-
-      {activeStore?.id && (
-        <MerchantAgentPanel
-          isOpen={agentOpen}
-          onClose={() => setAgentOpen(false)}
-          storeId={activeStore.id}
-          storeName={activeStore.name}
-          onDataChanged={onAgentDataChanged}
-          onShowToast={onShowToast}
-        />
-      )}
 
       {/* Dipasang hanya saat dibuka agar isian selalu berangkat dari data akun terbaru. */}
       {/* Portal ke body: header sticky membuat stacking context sendiri (z-30). */}

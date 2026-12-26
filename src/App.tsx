@@ -83,6 +83,7 @@ import { DomainPage } from './pages/merchant/DomainPage';
 import { TicketRequesterPanel } from './components/tickets/TicketRequesterPanel';
 import { MessagesPage } from './pages/merchant/MessagesPage';
 import { VoucherPage } from './pages/merchant/VoucherPage';
+import { MerchantAgentPanel } from './components/merchant-agent/MerchantAgentPanel';
 import { KomunitasPage } from './pages/merchant/KomunitasPage';
 import { communityMembershipService } from './services/communityMembershipService';
 
@@ -234,6 +235,7 @@ export default function App() {
     }
     return null;
   });
+  const [agentOpen, setAgentOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MerchantTab>(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
@@ -2222,7 +2224,11 @@ export default function App() {
               onLogout={handleLogout}
               onNavigateAuth={() => setAuthView('login')}
               onShowToast={addToast}
-              onAgentDataChanged={() => loadData(currentStore.id)}
+              onToggleAgent={() => {
+                // Di laptop kecil, ciutkan sidebar agar konten dan panel AI muat berdampingan.
+                if (!agentOpen && window.innerWidth >= 1024 && window.innerWidth < 1360) setIsSidebarCollapsed(true);
+                setAgentOpen(!agentOpen);
+              }}
               onNotificationNavigate={(link, storeId) => {
                 const tabs: MerchantTab[] = ['beranda', 'produk', 'pesanan', 'layout', 'domain', 'pembayaran', 'pengiriman', 'pengaturan', 'profil', 'integrasi', 'pesan', 'voucher', 'tiket', 'komunitas'];
                 if (!tabs.includes(link as MerchantTab)) return;
@@ -2260,8 +2266,9 @@ export default function App() {
             )}
 
             {/* Main Content Area */}
+            <div className="flex-1 flex min-h-0">
             <main
-              className={`flex-1 ${activeTab === 'layout'
+              className={`flex-1 min-w-0 ${activeTab === 'layout'
                   ? 'w-full h-full p-0 m-0 overflow-hidden'
                   : 'flex flex-col *:shrink-0 p-3 sm:p-5 lg:p-6 pb-16 lg:pb-6 max-w-6xl w-full mx-auto space-y-3.5 sm:space-y-4 overflow-y-auto custom-scrollbar'
                 }`}
@@ -2439,6 +2446,23 @@ export default function App() {
               {/* Footer dasbor (tidak di editor layout yang memenuhi layar) */}
               {activeTab !== 'layout' && <DashboardFooter panelLabel={isEn ? 'Merchant Panel' : 'Panel Merchant'} />}
             </main>
+
+            {/* Asisten AI: berdampingan dengan konten (tidak menimpa); layar penuh hanya di HP */}
+            {agentOpen && currentStore?.id && (
+              <aside
+                className="fixed inset-0 z-[60] bg-white flex flex-col shrink-0 min-[560px]:static min-[560px]:z-auto min-[560px]:w-[280px] min-[560px]:border-l min-[560px]:border-gray-200 min-[560px]:pb-16 lg:pb-0 md:w-[320px] lg:w-[340px] xl:w-[380px] 2xl:w-[420px]"
+                aria-label={isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}
+              >
+                <MerchantAgentPanel
+                  onClose={() => setAgentOpen(false)}
+                  storeId={currentStore.id}
+                  storeName={currentStore.name}
+                  onDataChanged={() => loadData(currentStore.id)}
+                  onShowToast={addToast}
+                />
+              </aside>
+            )}
+            </div>
 
             {/* Mobile Bottom Navigation */}
             <BottomNav

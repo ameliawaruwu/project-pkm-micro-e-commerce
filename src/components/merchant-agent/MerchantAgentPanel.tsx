@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Sparkles, X, Send, Loader2, Database, Trash2, ShieldCheck, Check, Ban, ArrowRight, User as UserIcon } from 'lucide-react';
+import { Bot, X, Send, Loader2, Database, Trash2, ShieldCheck, Check, Ban, ArrowRight, User as UserIcon } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { formatRupiah } from '../../utils/formatters';
 import { AgentRichText } from '../common/AgentRichText';
@@ -12,7 +11,6 @@ import {
 } from '../../services/merchantAgentService';
 
 interface Props {
-  isOpen: boolean;
   onClose: () => void;
   storeId: string;
   storeName?: string;
@@ -49,14 +47,21 @@ const loadHistory = (storeId: string): MerchantAgentMessage[] => {
   }
 };
 
-export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, storeName, onDataChanged, onShowToast }) => {
+export const MerchantAgentPanel: React.FC<Props> = ({ onClose, storeId, storeName, onDataChanged, onShowToast }) => {
   const { isEn, language } = useLanguage();
   const [messages, setMessages] = useState<MerchantAgentMessage[]>(() => loadHistory(storeId));
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [applying, setApplying] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // Riwayat percakapan terpisah per toko.
   useEffect(() => {
@@ -67,18 +72,8 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
     try {
       sessionStorage.setItem(storageKey(storeId), JSON.stringify(messages.slice(-30)));
     } catch {}
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (messages.length > 0) endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages, storeId]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    inputRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
 
   const suggestions = isEn
     ? ['How is my store doing this month?', 'Which orders do I need to process now?', 'Which products are running low on stock?', 'Write a better description for my best-selling product.']
@@ -91,11 +86,21 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
     setMessages(next);
     setInput('');
     setBusy(true);
+    // Bila panel sudah ditutup saat jawaban tiba, simpan ke riwayat agar tidak hilang.
+    const addReply = (reply: MerchantAgentMessage) => {
+      if (mountedRef.current) {
+        setMessages((m) => [...m, reply]);
+        return;
+      }
+      try {
+        sessionStorage.setItem(storageKey(storeId), JSON.stringify([...loadHistory(storeId), reply].slice(-30)));
+      } catch {}
+    };
     try {
       const res = await merchantAgentService.chat(storeId, next, language);
-      setMessages((m) => [...m, { role: 'assistant', text: res.reply, toolCalls: res.toolCalls, proposals: res.proposals }]);
+      addReply({ role: 'assistant', text: res.reply, toolCalls: res.toolCalls, proposals: res.proposals });
     } catch (err) {
-      setMessages((m) => [...m, { role: 'assistant', text: `⚠️ ${merchantAgentErrorText(err, isEn)}` }]);
+      addReply({ role: 'assistant', text: `⚠️ ${merchantAgentErrorText(err, isEn)}` });
     } finally {
       setBusy(false);
     }
@@ -130,62 +135,53 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
     return String(v);
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-[60] flex justify-end font-poppins" role="dialog" aria-modal="true" aria-label={isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}>
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <aside className="relative w-full sm:w-[420px] h-full bg-white shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-[#E5E0DD] flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-[#241A1A] flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-[#66000E] text-white flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
-              </span>
-              <span className="truncate">{isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}</span>
-            </h2>
-            {storeName && <p className="text-[11px] text-[#706866] mt-1 truncate">{storeName}</p>}
-          </div>
-          <div className="flex items-center gap-1 shrink-0">
-            {messages.length > 0 && (
-              <button
-                onClick={() => setMessages([])}
-                className="p-1.5 rounded-lg text-[#706866] hover:text-[#66000E] hover:bg-[#FAF7F7] cursor-pointer"
-                title={isEn ? 'Clear chat' : 'Hapus percakapan'}
-                aria-label={isEn ? 'Clear chat' : 'Hapus percakapan'}
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-[#706866] hover:text-[#241A1A] hover:bg-[#FAF7F7] cursor-pointer"
-              title={isEn ? 'Close' : 'Tutup'}
-              aria-label={isEn ? 'Close' : 'Tutup'}
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+  return (
+    <div className="flex flex-col h-full min-h-0 font-poppins">
+      <div className="shrink-0 px-4 py-3 border-b border-gray-200 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-[#1F1F1F] flex items-center gap-2">
+            <Bot className="w-4 h-4 text-[#66000E] shrink-0" />
+            <span>{isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}</span>
+          </h2>
+          {storeName && <p className="text-[11px] text-gray-500 mt-0.5 truncate">{storeName}</p>}
+          <p className="text-[10px] text-gray-500 mt-0.5 flex items-start gap-1 leading-snug">
+            <ShieldCheck className="w-3 h-3 shrink-0 mt-px" />
+            {isEn ? 'Nothing changes until you press Apply.' : 'Tidak ada yang berubah sebelum Anda menekan Terapkan.'}
+          </p>
         </div>
+        <div className="flex items-center gap-1 shrink-0">
+          {messages.length > 0 && (
+            <button
+              onClick={() => setMessages([])}
+              className="p-1.5 rounded-lg text-gray-500 hover:text-[#66000E] hover:bg-gray-50 cursor-pointer"
+              aria-label={isEn ? 'Clear chat' : 'Hapus percakapan'}
+              title={isEn ? 'Clear chat' : 'Hapus percakapan'}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-gray-500 hover:text-[#66000E] hover:bg-gray-50 cursor-pointer"
+            aria-label={isEn ? 'Close AI Assistant' : 'Tutup Asisten AI'}
+            title={isEn ? 'Close AI Assistant' : 'Tutup Asisten AI'}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#FAF7F7]">
+      <div className="flex-1 min-h-0 flex flex-col">
+        <div className="flex-1 min-h-0 p-4 space-y-4 overflow-y-auto">
           {messages.length === 0 && (
-            <div className="text-center py-6 space-y-3">
-              <Sparkles className="w-8 h-8 text-[#66000E] mx-auto" />
-              <p className="text-sm font-medium text-[#241A1A]">
+            <div className="text-center py-8 space-y-3">
+              <Bot className="w-8 h-8 text-[#66000E] mx-auto" />
+              <p className="text-sm text-gray-600">
                 {isEn ? 'Hi! I can read your store data and help you run it.' : 'Halo! Saya bisa membaca data toko Anda dan membantu mengelolanya.'}
               </p>
-              <p className="text-[11px] text-[#706866] flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3" />
-                {isEn ? 'Nothing changes until you press Apply.' : 'Tidak ada yang berubah sebelum Anda menekan Terapkan.'}
-              </p>
-              <div className="flex flex-col items-stretch gap-2 pt-1">
+              <div className="flex flex-col items-stretch gap-2">
                 {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => send(s)}
-                    className="text-xs text-left px-3 py-2 rounded-xl border border-[#E5E0DD] bg-white hover:border-[#66000E]/40 text-[#241A1A] cursor-pointer"
-                  >
+                  <button key={s} onClick={() => send(s)} className="text-xs px-3 py-1.5 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-700 cursor-pointer text-left">
                     {s}
                   </button>
                 ))}
@@ -194,27 +190,27 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
           )}
 
           {messages.map((m, i) => (
-            <div key={i} className={`flex gap-2 ${m.role === 'user' ? 'justify-end' : ''}`}>
+            <div key={i} className={`flex gap-2.5 ${m.role === 'user' ? 'justify-end' : ''}`}>
               {m.role === 'assistant' && (
                 <div className="w-7 h-7 rounded-full bg-[#66000E] text-white flex items-center justify-center shrink-0">
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Bot className="w-4 h-4" />
                 </div>
               )}
               <div
                 className={`max-w-[85%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
-                  m.role === 'user' ? 'bg-[#66000E] text-white' : 'bg-white border border-[#E5E0DD] text-[#241A1A]'
+                  m.role === 'user' ? 'bg-[#66000E] text-white' : 'bg-gray-50 border border-gray-100 text-gray-800'
                 }`}
               >
                 {m.role === 'user' ? <p className="whitespace-pre-wrap">{m.text}</p> : <AgentRichText text={m.text} />}
 
                 {m.toolCalls && m.toolCalls.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-[#E5E0DD] flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] text-[#706866] flex items-center gap-1">
+                  <div className="mt-2 pt-2 border-t border-gray-200 flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-gray-500 flex items-center gap-1">
                       <Database className="w-3 h-3" />
                       {isEn ? 'Data sources:' : 'Sumber data:'}
                     </span>
                     {Array.from(new Set(m.toolCalls.map((t) => t.name))).map((n) => (
-                      <span key={n} className="text-[10px] px-1.5 py-0.5 rounded bg-[#FAF7F7] border border-[#E5E0DD] text-[#706866]">
+                      <span key={n} className="text-[10px] px-1.5 py-0.5 rounded bg-white border border-gray-200 text-gray-600">
                         {TOOL_LABELS[n] ? TOOL_LABELS[n][isEn ? 1 : 0] : n}
                       </span>
                     ))}
@@ -228,26 +224,26 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
                       const isDesc = p.actionType === 'update_description';
                       return (
                         <div key={key} className="rounded-lg border border-amber-200 bg-amber-50 p-2 space-y-1.5">
-                          <div className="text-[11px] font-semibold text-[#241A1A]">
+                          <div className="text-[11px] font-semibold text-gray-800">
                             {ACTION_LABELS[p.actionType][isEn ? 1 : 0]} · {p.productName}
                           </div>
                           {isDesc ? (
                             <p className="text-[11px] whitespace-pre-wrap bg-white border border-amber-100 rounded p-1.5 max-h-40 overflow-y-auto">{String(p.newValue)}</p>
                           ) : (
                             <div className="text-[11px] flex items-center gap-1.5">
-                              <span className="line-through text-[#706866]">{formatValue(p, p.currentValue)}</span>
-                              <ArrowRight className="w-3 h-3 text-[#706866]" />
+                              <span className="line-through text-gray-500">{formatValue(p, p.currentValue)}</span>
+                              <ArrowRight className="w-3 h-3 text-gray-500" />
                               <span className="font-semibold text-[#66000E]">{formatValue(p, p.newValue)}</span>
                             </div>
                           )}
-                          {p.rationale && <p className="text-[10.5px] text-[#706866]">{p.rationale}</p>}
+                          {p.rationale && <p className="text-[10.5px] text-gray-500">{p.rationale}</p>}
                           {p.state === 'applied' ? (
                             <p className="text-[11px] font-medium text-emerald-700 flex items-center gap-1">
                               <Check className="w-3.5 h-3.5" />
                               {isEn ? 'Applied' : 'Sudah diterapkan'}
                             </p>
                           ) : p.state === 'dismissed' ? (
-                            <p className="text-[11px] text-[#706866] flex items-center gap-1">
+                            <p className="text-[11px] text-gray-500 flex items-center gap-1">
                               <Ban className="w-3.5 h-3.5" />
                               {isEn ? 'Dismissed' : 'Diabaikan'}
                             </p>
@@ -264,7 +260,7 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
                               <button
                                 onClick={() => setProposalState(i, j, 'dismissed')}
                                 disabled={applying !== null}
-                                className="px-2 py-1 rounded-md border border-[#E5E0DD] bg-white text-[11px] font-medium text-[#706866] disabled:opacity-50 cursor-pointer"
+                                className="px-2 py-1 rounded-md border border-gray-200 bg-white text-[11px] font-medium text-gray-500 disabled:opacity-50 cursor-pointer"
                               >
                                 {isEn ? 'Dismiss' : 'Abaikan'}
                               </button>
@@ -277,15 +273,15 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
                 )}
               </div>
               {m.role === 'user' && (
-                <div className="w-7 h-7 rounded-full bg-[#E5E0DD] text-[#706866] flex items-center justify-center shrink-0">
-                  <UserIcon className="w-3.5 h-3.5" />
+                <div className="w-7 h-7 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center shrink-0">
+                  <UserIcon className="w-4 h-4" />
                 </div>
               )}
             </div>
           ))}
 
           {busy && (
-            <div className="flex items-center gap-2 text-xs text-[#706866]">
+            <div className="flex items-center gap-2 text-xs text-gray-500">
               <Loader2 className="w-4 h-4 animate-spin" />
               {isEn ? 'Checking your store data…' : 'Sedang memeriksa data toko…'}
             </div>
@@ -299,10 +295,9 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
             e.preventDefault();
             send(input);
           }}
-          className="border-t border-[#E5E0DD] p-3 flex gap-2 bg-white"
+          className="shrink-0 border-t border-gray-100 p-3 flex gap-2"
         >
           <textarea
-            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -315,7 +310,7 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
             maxLength={2000}
             placeholder={isEn ? 'Ask about sales, orders, stock, or products…' : 'Tanyakan penjualan, pesanan, stok, atau produk…'}
             aria-label={isEn ? 'Question for the assistant' : 'Pertanyaan untuk asisten'}
-            className="flex-1 text-xs border border-[#E5E0DD] rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-[#66000E]/20"
+            className="flex-1 min-w-0 text-xs border border-gray-200 rounded-lg p-2 resize-none focus:outline-none focus:ring-2 focus:ring-[#66000E]/20"
           />
           <button
             type="submit"
@@ -324,10 +319,10 @@ export const MerchantAgentPanel: React.FC<Props> = ({ isOpen, onClose, storeId, 
             aria-label={isEn ? 'Send' : 'Kirim'}
           >
             <Send className="w-3.5 h-3.5" />
+            {isEn ? 'Send' : 'Kirim'}
           </button>
         </form>
-      </aside>
-    </div>,
-    document.body
+      </div>
+    </div>
   );
 };
