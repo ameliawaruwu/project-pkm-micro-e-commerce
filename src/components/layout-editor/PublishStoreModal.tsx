@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import { Store } from '../../types';
 import { domainRequestService, DomainRequest } from '../../services/domainRequestService';
-import { billingPlanService } from '../../services/billingPlanService';
 import { storeService } from '../../services/storeService';
 import { useStoreBaseDomain } from '../../utils/storeDomain';
 import confetti from 'canvas-confetti';
@@ -36,7 +35,6 @@ interface PublishStoreModalProps {
   onClose: () => void;
   store: Store;
   products?: any[];
-  onNavigateBilling?: () => void;
   onNavigateDomain?: () => void;
   onPublish?: () => void;
   onUnpublish?: () => void;
@@ -57,7 +55,6 @@ export const PublishStoreModal: React.FC<PublishStoreModalProps> = ({
   onClose,
   store,
   products = [],
-  onNavigateBilling,
   onNavigateDomain,
   onPublish,
   onUnpublish,

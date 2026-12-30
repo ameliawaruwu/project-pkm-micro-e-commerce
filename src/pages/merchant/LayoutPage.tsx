@@ -12,7 +12,6 @@ import {
   getStoreSections,
   SHARED_CHROME_SECTION_IDS,
   SectionTemplateDef,
-  STORE_TEMPLATES,
 } from '../../utils/layoutConstants';
 import { EditorTopBar } from '../../components/layout-editor/EditorTopBar';
 import { LeftPanelSections } from '../../components/layout-editor/LeftPanelSections';
@@ -48,9 +47,15 @@ interface LayoutPageProps {
   onShowNotification: (msg: string) => void;
   onBack?: () => void;
   onNavigateDashboard?: () => void;
-  onNavigateBilling?: () => void;
   onNavigateDomain?: () => void;
 }
+
+/** Halaman tersimpan dengan bagian beranda diganti, agar beranda template lama tidak tertinggal. */
+const withHomepageSections = (
+  pages: StoreLayoutSettings['pages'],
+  homepageSections: StoreSectionConfig[]
+): StoreLayoutSettings['pages'] =>
+  pages?.map((p) => (p.id === 'homepage' || p.slug === 'homepage' ? { ...p, sections: homepageSections } : p));
 
 export const LayoutPage: React.FC<LayoutPageProps> = ({
   store,
@@ -63,7 +68,6 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
   onShowNotification,
   onBack,
   onNavigateDashboard,
-  onNavigateBilling,
   onNavigateDomain,
 }) => {
   const [currentStore, setCurrentStore] = useState<Store>(store);
@@ -127,16 +131,6 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
     const raw = (store.layoutSettings as any)?.activeThemeId || store.layoutSettings?.themeStyle || 'minimalist';
     return normalizeThemeId(raw);
   });
-
-  // Tema aktif harus cocok dengan bagian-bagian layout. Bila layout berisi bagian khas template
-  // lain (mis. "Koleksi Privat" milik Luxury), pakai tema pemilik bagian itu agar tidak ada
-  // bagian kosong dan yang tersimpan ke toko juga benar.
-  useEffect(() => {
-    const resolved = resolveThemeForSections(activeThemeId, sections.map((s) => s.id));
-    if (resolved !== normalizeThemeId(activeThemeId)) {
-      setActiveThemeId(resolved);
-    }
-  }, [sections, activeThemeId]);
 
   // Sync template from URL parameter if opened via new tab (?mode=editor&editTheme=...)
   useEffect(() => {
@@ -351,6 +345,18 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
 
     return defaultMap;
   });
+
+  // Tema aktif harus cocok dengan bagian-bagian beranda. Bila beranda berisi bagian khas template
+  // lain (mis. "Koleksi Privat" milik Luxury), pakai tema pemilik bagian itu agar tidak ada
+  // bagian kosong dan yang tersimpan ke toko juga benar. Selalu dari beranda, bukan halaman yang
+  // sedang dibuka: halaman Tentang memuat `brand_story` (khas Editorial) di semua template.
+  const homeSections = activePage === 'homepage' ? sections : pageSectionsMap.homepage;
+  useEffect(() => {
+    const resolved = resolveThemeForSections(activeThemeId, (homeSections || []).map((s) => s.id));
+    if (resolved !== normalizeThemeId(activeThemeId)) {
+      setActiveThemeId(resolved);
+    }
+  }, [homeSections, activeThemeId]);
 
   // Email kontak footer: default ke email akun merchant agar ikut tersimpan saat Simpan/Publikasikan.
   useEffect(() => {
@@ -875,17 +881,21 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
 
   const handlePublishTheme = (theme: SavedThemeItem) => {
     const storeTemplateId = theme.storeTemplate?.id || theme.id;
-    const mappedThemeId = normalizeThemeId(theme.customLayoutSettings?.activeThemeId || storeTemplateId);
+    const custom = theme.customLayoutSettings || {};
+    const themeSections = custom.sections || theme.storeTemplate.sections;
+    const mappedThemeId = resolveThemeForSections(
+      custom.activeThemeId || storeTemplateId,
+      themeSections.map((s) => s.id)
+    );
     const nowIso = new Date().toISOString();
     
     setActiveThemeId(mappedThemeId);
     useCmsStore.getState().loadThemeData(mappedThemeId);
 
     // Set as active theme layout
-    const custom = theme.customLayoutSettings || {};
     onSaveLayout({
       ...store.layoutSettings,
-      ...(custom.pages ? { pages: custom.pages } : {}),
+      pages: custom.pages || withHomepageSections(store.layoutSettings?.pages, themeSections),
       ...(custom.globalThemeSettings ? { globalThemeSettings: custom.globalThemeSettings } : {}),
       ...(custom.fontFamily ? { fontFamily: custom.fontFamily } : {}),
       activeTemplateId: storeTemplateId,
@@ -893,7 +903,7 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
       activeThemeId: mappedThemeId,
       themeStyle: mappedThemeId,
       primaryAccent: custom.primaryAccent || theme.primaryAccent,
-      sections: custom.sections || theme.storeTemplate.sections,
+      sections: themeSections,
     });
     
     setSavedThemes((prev) =>
@@ -968,6 +978,9 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
                   template.id;
     const mappedThemeId = normalizeThemeId(rawId);
     setActiveThemeId(mappedThemeId);
+    // Bagian yang dimuat di bawah adalah beranda; tanpa ini bagian itu tersimpan ke halaman
+    // yang terakhir dibuka (mis. Katalog).
+    setActivePage('homepage');
 
     // If template has customized layout settings saved, restore them!
     if (template.customLayoutSettings && template.customLayoutSettings.sections) {
@@ -983,9 +996,10 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
       if (template.customLayoutSettings.activeThemeId) {
         setActiveThemeId(normalizeThemeId(template.customLayoutSettings.activeThemeId));
       }
-      if (template.customPageSectionsMap) {
-        setPageSectionsMap(template.customPageSectionsMap);
-      }
+      setPageSectionsMap((prev) => ({
+        ...(template.customPageSectionsMap || prev),
+        homepage: restoredSections,
+      }));
       setHistory([restoredSections]);
       setHistoryIndex(0);
       setHasChanges(false);
@@ -1000,26 +1014,25 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
       setSections(newSections);
       setSelectedSectionKey(newSections[0]?.key || null);
       setPrimaryAccent(template.primaryAccent);
+      setPageSectionsMap((prev) => ({ ...prev, homepage: newSections }));
 
-      handleUpdateStore({
-        bannerUrl: storeTemplate.bannerUrl,
-        tagline: storeTemplate.tagline,
-        layoutSettings: {
+      handleUpdateStore({ bannerUrl: storeTemplate.bannerUrl, tagline: storeTemplate.tagline });
+
+      // Toko yang sudah terbit: membuka template hanya membuat draf. Website live baru berubah
+      // lewat Publikasikan / Perbarui Website. Toko yang belum terbit tetap langsung menyimpan
+      // pilihan template, dengan penanda template & halaman beranda yang ikut diganti.
+      if (!currentStore.isPublished) {
+        onSaveLayout({
           ...store.layoutSettings,
+          activeTemplateId: storeTemplate.id,
+          activeDraftId: template.id,
           activeThemeId: mappedThemeId,
           themeStyle: mappedThemeId,
           primaryAccent: template.primaryAccent,
           sections: newSections,
-        }
-      });
-
-      onSaveLayout({
-        ...store.layoutSettings,
-        activeThemeId: mappedThemeId,
-        themeStyle: mappedThemeId,
-        primaryAccent: template.primaryAccent,
-        sections: newSections,
-      });
+          pages: withHomepageSections(store.layoutSettings?.pages, newSections),
+        });
+      }
       setHistory([newSections]);
       setHistoryIndex(0);
       setHasChanges(false);
@@ -1495,47 +1508,9 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
             store={currentStore}
             products={products}
             onCustomize={() => setPageMode('editor')}
-            onSelectTheme={async (themeId) => {
-              const storeTemplate = STORE_TEMPLATES.find(t => t.id === themeId);
-              if (storeTemplate) {
-                const galleryItem = TEMPLATE_GALLERY_ITEMS.find(t => t.storeTemplate.id === themeId || t.id === themeId);
-                let targetStore = currentStore;
-                if (!targetStore.id && user && galleryItem) {
-                  targetStore = await ensureStoreExistsForTemplate(galleryItem);
-                }
-                const newSections = storeTemplate.sections.map((s, idx) => ({
-                  ...s,
-                  key: s.key || `${s.id}-${idx}`,
-                  order: s.order !== undefined ? s.order : idx,
-                }));
-                const mappedThemeId = normalizeThemeId(themeId);
-                setActiveThemeId(mappedThemeId);
-                setSections(newSections);
-                setSelectedSectionKey(newSections[0]?.key || null);
-                setPrimaryAccent(storeTemplate.primaryAccent);
-                handleUpdateStore({
-                  bannerUrl: storeTemplate.bannerUrl,
-                  tagline: storeTemplate.tagline,
-                  layoutSettings: {
-                    ...targetStore.layoutSettings,
-                    activeThemeId: mappedThemeId,
-                    themeStyle: mappedThemeId,
-                    primaryAccent: storeTemplate.primaryAccent,
-                    sections: newSections,
-                  }
-                });
-                onSaveLayout({
-                  ...targetStore.layoutSettings,
-                  activeThemeId: mappedThemeId,
-                  themeStyle: mappedThemeId,
-                  primaryAccent: storeTemplate.primaryAccent,
-                  sections: newSections,
-                });
-                setHistory([newSections]);
-                setHistoryIndex(0);
-                useCmsStore.getState().loadThemeData(mappedThemeId);
-                onShowNotification(isEn ? `Template "${storeTemplate.name}" applied!` : `Template "${storeTemplate.name}" berhasil diterapkan!`);
-              }
+            onSelectTheme={(themeId) => {
+              const galleryItem = TEMPLATE_GALLERY_ITEMS.find((t) => t.storeTemplate.id === themeId || t.id === themeId);
+              if (galleryItem) handlePreviewTemplate(galleryItem);
             }}
             onPreviewTheme={(themeId) => {
               console.log('Previewing theme:', themeId);
@@ -1951,7 +1926,6 @@ export const LayoutPage: React.FC<LayoutPageProps> = ({
             onClose={() => setIsPublishModalOpen(false)}
             store={currentStore}
             products={filterRealProducts(products)}
-            onNavigateBilling={onNavigateBilling}
             onNavigateDomain={onNavigateDomain}
             onPublish={() => {
               if (onPublishStore) onPublishStore();

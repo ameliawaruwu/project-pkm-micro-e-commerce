@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   ChevronDown,
   Menu,
+  Sparkles,
   User as UserIcon,
   UserPen,
 } from 'lucide-react';
@@ -28,6 +29,8 @@ interface TopBarProps {
   onShowToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
   /** Klik notifikasi: tab tujuan & toko terkait. */
   onNotificationNavigate?: (link: string, storeId: string | null) => void;
+  /** Membuka/menutup panel Asisten AI. */
+  onToggleAgent?: () => void;
 }
 
 /** Foto profil bila ada, selain itu ikon pengguna bawaan. */
@@ -46,9 +49,11 @@ const UserAvatar: React.FC<{ user: User | null; className: string; iconClassName
 
 export const TopBar: React.FC<TopBarProps> = ({
   user,
+  activeStore,
   onToggleSidebar,
   onShowToast,
   onNotificationNavigate,
+  onToggleAgent,
 }) => {
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -80,6 +85,20 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Right side: Language Switcher & User Profile (Pemilik Toko) */}
       <div className="flex items-center gap-2 shrink-0">
+        {/* Asisten Agentic AI merchant */}
+        {user && activeStore?.id && (
+          <button
+            type="button"
+            onClick={onToggleAgent}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#66000E] text-white hover:bg-[#4d000a] transition cursor-pointer min-h-[32px] shadow-2xs"
+            title={isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}
+            aria-label={isEn ? 'Open AI Store Assistant' : 'Buka Asisten AI Toko'}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline text-xs font-medium">{isEn ? 'AI Assistant' : 'Asisten AI'}</span>
+          </button>
+        )}
+
         {/* Language Switch Button (ID / EN) */}
         <LanguageSwitchButton />
 

@@ -25,7 +25,7 @@ import { pool } from './publicApiController';
 import { requireSession, type SessionUser } from './sessionAuth';
 import { maskPersonalData, cleanTextForModel, type MaskCounts, type MaskKind } from './personalDataMask';
 import { prepareProductFix, createProductFixRouter, type ProductFixPreview } from './productFixActions';
-import { agentRoundConfig, isAgentTimeout, withTransientRetry, isQuotaExceeded, FINAL_ROUND_NOTE } from './agentBudget';
+import { agentRoundConfig, isAgentTimeout, isQuotaExceeded, FINAL_ROUND_NOTE, callModel, newModelState } from './agentBudget';
 
 export { maskPersonalData } from './personalDataMask';
 
@@ -662,7 +662,7 @@ export async function communityAssistantHandler(req: Request, res: Response) {
 
   const ai = getClient();
   if (!ai) return fail(res, 503, 'agent_not_configured', 'Asisten AI belum dikonfigurasi di server.');
-  const model = (process.env.GEMINI_MODEL || 'gemini-3.5-flash').trim();
+  const modelState = newModelState();
 
   const tools = scope.isProduct ? TOOL_DECLARATIONS : TOOL_DECLARATIONS.filter((t) => !PRODUCT_ONLY_TOOLS.has(String(t.name)));
   const contents: Content[] = history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
@@ -673,8 +673,8 @@ export async function communityAssistantHandler(req: Request, res: Response) {
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
       let final = false;
-      const resp = await withTransientRetry(startedAt, () => {
-        const r = agentRoundConfig(startedAt, round, MAX_TOOL_ROUNDS, tools);
+      const resp = await callModel(startedAt, modelState, (model, capMs) => {
+        const r = agentRoundConfig(startedAt, round, MAX_TOOL_ROUNDS, tools, capMs);
         final = r.final;
         const config = r.config;
         return ai.models.generateContent({
@@ -697,7 +697,7 @@ export async function communityAssistantHandler(req: Request, res: Response) {
           proposals: out.proposals,
           recommendations: out.recommendations,
           fixes: out.fixes,
-          model,
+          model: modelState.model,
           ...maskInfo,
         });
       }

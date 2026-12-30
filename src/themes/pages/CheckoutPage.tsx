@@ -265,7 +265,11 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   const cartTotal = total;
 
   // Metode pembayaran online dari Kroomoney (biaya dihitung untuk total saat ini).
-  const kmMethods = useKroomoneyMethods({ amount: total, enabled: sampleItems.length > 0 && total > 0 });
+  const kmMethods = useKroomoneyMethods({
+    amount: total,
+    enabled: sampleItems.length > 0 && total > 0,
+    exclude: store?.paymentConfig?.disabledGatewayMethods,
+  });
   const selectedMethod = kmMethods.methods.find((m) => m.code === selectedPaymentId) || null;
 
   // Jaga agar metode terpilih selalu ada di daftar.

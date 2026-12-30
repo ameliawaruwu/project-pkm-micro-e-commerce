@@ -17,11 +17,13 @@ export function agentRoundConfig(
   startedAt: number,
   round: number,
   maxRounds: number,
-  declarations: FunctionDeclaration[]
+  declarations: FunctionDeclaration[],
+  /** Batas waktu satu panggilan (dipakai untuk model utama agar cepat pindah ke model cadangan). */
+  capMs?: number
 ): { final: boolean; config: Pick<GenerateContentConfig, 'tools' | 'toolConfig' | 'abortSignal'> } {
   const elapsed = Date.now() - startedAt;
   const final = round >= maxRounds || elapsed >= FINAL_ANSWER_AFTER_MS;
-  const remaining = Math.max(MIN_CALL_MS, AGENT_BUDGET_MS - elapsed);
+  const remaining = Math.min(capMs ?? Infinity, Math.max(MIN_CALL_MS, AGENT_BUDGET_MS - elapsed));
   return {
     final,
     config: {
@@ -64,3 +66,52 @@ export async function withTransientRetry<T>(startedAt: number, call: () => Promi
 /** Kuota Gemini habis (HTTP 429 / RESOURCE_EXHAUSTED), mis. batas harian paket gratis. */
 export const isQuotaExceeded = (err: any) =>
   Number(err?.status) === 429 || /RESOURCE_EXHAUSTED|"code":\s*429/.test(String(err?.message || ''));
+
+// ---------------------------------------------------------------------------
+// Model cadangan
+// ---------------------------------------------------------------------------
+// Model utama (GEMINI_MODEL, default gemini-3.5-flash) bisa sangat lambat atau menolak dengan 503
+// "high demand" (terukur 52 dtk untuk satu jawaban pendek). Bila itu terjadi, agen pindah ke
+// model cadangan (GEMINI_FALLBACK_MODEL, default gemini-3.5-flash-lite, ~1 dtk) dalam permintaan
+// yang sama, dan permintaan berikutnya langsung memakai cadangan selama PRIMARY_COOLDOWN_MS (15 menit).
+
+const PRIMARY_CALL_MS = 12_000;
+const PRIMARY_COOLDOWN_MS = 15 * 60_000;
+let primaryDownUntil = 0;
+
+export const primaryModel = () => (process.env.GEMINI_MODEL || 'gemini-3.5-flash').trim();
+export const fallbackModel = () => (process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.5-flash-lite').trim();
+
+/** Model yang dipakai satu percakapan agen; bisa berubah ke cadangan di tengah jalan. */
+export type ModelState = { model: string };
+
+export function newModelState(): ModelState {
+  const primary = primaryModel();
+  const fallback = fallbackModel();
+  return { model: fallback && fallback !== primary && Date.now() < primaryDownUntil ? fallback : primary };
+}
+
+/**
+ * Satu panggilan model dengan cadangan: model utama dibatasi PRIMARY_CALL_MS; bila lambat,
+ * 503/500, gangguan jaringan, atau kuota habis, panggilan diulang dengan model cadangan.
+ */
+export async function callModel<T>(
+  startedAt: number,
+  state: ModelState,
+  call: (model: string, capMs?: number) => Promise<T>
+): Promise<T> {
+  const fallback = fallbackModel();
+  if (!fallback || state.model === fallback) return withTransientRetry(startedAt, () => call(state.model));
+  try {
+    return await call(state.model, PRIMARY_CALL_MS);
+  } catch (err: any) {
+    const budgetLeft = AGENT_BUDGET_MS - (Date.now() - startedAt);
+    const switchable = isTransient(err) || isAgentTimeout(err) || isQuotaExceeded(err);
+    if (!switchable || budgetLeft < MIN_CALL_MS) throw err;
+    const why = isQuotaExceeded(err) ? 'kuota habis' : isAgentTimeout(err) ? 'terlalu lambat' : `status ${err?.status || 'jaringan'}`;
+    console.warn(`[agent] model ${state.model} gagal (${why}), pindah ke ${fallback}`);
+    primaryDownUntil = Date.now() + PRIMARY_COOLDOWN_MS;
+    state.model = fallback;
+    return withTransientRetry(startedAt, () => call(fallback));
+  }
+}

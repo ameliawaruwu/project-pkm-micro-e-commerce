@@ -12,7 +12,6 @@ const isStoreCourier = (i: Integration) =>
 
 interface ShippingListPageProps {
   store?: Store;
-  onNavigateBilling?: () => void;
   integrations: Integration[];
   onToggleIntegration: (id: string) => void;
   onSaveConfig: (id: string, config: Record<string, any>) => void;
@@ -22,7 +21,6 @@ interface ShippingListPageProps {
 
 export const ShippingListPage: React.FC<ShippingListPageProps> = ({
   store,
-  onNavigateBilling,
   integrations,
   onToggleIntegration,
   onSaveConfig,

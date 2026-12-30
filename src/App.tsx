@@ -76,7 +76,6 @@ import { ProductFormModal } from './components/products/ProductFormModal';
 import { OrderListPage } from './pages/merchant/OrderListPage';
 import { PaymentListPage } from './pages/merchant/PaymentListPage';
 import { ShippingListPage } from './pages/merchant/ShippingListPage';
-import { BillingPage } from './pages/merchant/BillingPage';
 import { IntegrationListPage } from './pages/merchant/IntegrationListPage';
 import { SettingsPage } from './pages/merchant/SettingsPage';
 import { LayoutPage } from './pages/merchant/LayoutPage';
@@ -84,6 +83,7 @@ import { DomainPage } from './pages/merchant/DomainPage';
 import { TicketRequesterPanel } from './components/tickets/TicketRequesterPanel';
 import { MessagesPage } from './pages/merchant/MessagesPage';
 import { VoucherPage } from './pages/merchant/VoucherPage';
+import { MerchantAgentPanel } from './components/merchant-agent/MerchantAgentPanel';
 import { KomunitasPage } from './pages/merchant/KomunitasPage';
 import { communityMembershipService } from './services/communityMembershipService';
 
@@ -104,7 +104,6 @@ import { ReceiptModal } from './components/orders/ReceiptModal';
 import { OrderDetailModal } from './components/orders/OrderDetailModal';
 import { MerchantWalletModal } from './components/wallet/MerchantWalletModal';
 import { WALLET_ENABLED } from './config/features';
-import { UpgradePlanModal } from './components/billing/UpgradePlanModal';
 import { KroomifyLogo } from './components/common/KroomifyLogo';
 
 // Storefront Components
@@ -236,16 +235,10 @@ export default function App() {
     }
     return null;
   });
+  const [agentOpen, setAgentOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<MerchantTab>(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
-      if (
-        searchParams.get('billing_return') === 'true' ||
-        searchParams.get('merchantOrderId')?.startsWith('BILL-') ||
-        searchParams.get('order_id')?.startsWith('BILL-')
-      ) {
-        return 'billing';
-      }
       // Akses langsung /dashboard/<halaman> (refresh / tautan) di host platform
       if (isPlatformHost(window.location.hostname) && !getStoreSlugFromHost(window.location.hostname)) {
         const fromPath = parseMerchantPath(window.location.pathname);
@@ -374,7 +367,6 @@ export default function App() {
     : null;
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
-  const [isUpgradePlanModalOpen, setIsUpgradePlanModalOpen] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState('500000');
   const [bankAccount, setBankAccount] = useState('BCA - 8920192811');
 
@@ -2232,8 +2224,13 @@ export default function App() {
               onLogout={handleLogout}
               onNavigateAuth={() => setAuthView('login')}
               onShowToast={addToast}
+              onToggleAgent={() => {
+                // Di laptop kecil, ciutkan sidebar agar konten dan panel AI muat berdampingan.
+                if (!agentOpen && window.innerWidth >= 1024 && window.innerWidth < 1360) setIsSidebarCollapsed(true);
+                setAgentOpen(!agentOpen);
+              }}
               onNotificationNavigate={(link, storeId) => {
-                const tabs: MerchantTab[] = ['beranda', 'produk', 'pesanan', 'layout', 'domain', 'pembayaran', 'pengiriman', 'pengaturan', 'profil', 'integrasi', 'pesan', 'voucher', 'tiket', 'komunitas', 'billing'];
+                const tabs: MerchantTab[] = ['beranda', 'produk', 'pesanan', 'layout', 'domain', 'pembayaran', 'pengiriman', 'pengaturan', 'profil', 'integrasi', 'pesan', 'voucher', 'tiket', 'komunitas'];
                 if (!tabs.includes(link as MerchantTab)) return;
                 if (storeId && storeId !== currentStore.id) handleSelectStore(storeId);
                 setActiveTab(link as MerchantTab);
@@ -2269,8 +2266,9 @@ export default function App() {
             )}
 
             {/* Main Content Area */}
+            <div className="flex-1 flex min-h-0">
             <main
-              className={`flex-1 ${activeTab === 'layout'
+              className={`flex-1 min-w-0 ${activeTab === 'layout'
                   ? 'w-full h-full p-0 m-0 overflow-hidden'
                   : 'flex flex-col *:shrink-0 p-3 sm:p-5 lg:p-6 pb-16 lg:pb-6 max-w-6xl w-full mx-auto space-y-3.5 sm:space-y-4 overflow-y-auto custom-scrollbar'
                 }`}
@@ -2351,7 +2349,6 @@ export default function App() {
                   onShowNotification={addToast}
                   onBack={() => setActiveTab('beranda')}
                   onNavigateDashboard={() => setActiveTab('beranda')}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onNavigateDomain={() => setActiveTab('domain')}
                 />
               )}
@@ -2361,7 +2358,6 @@ export default function App() {
                 <DomainPage
                   store={currentStore}
                   onUpdateStore={handleUpdateStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onNavigateDashboard={() => setActiveTab('beranda')}
                 />
               )}
@@ -2371,7 +2367,6 @@ export default function App() {
                 <PaymentListPage
                   store={currentStore}
                   onUpdateStore={handleUpdateStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onShowNotification={addToast}
                   onNavigateDashboard={() => setActiveTab('beranda')}
                 />
@@ -2381,7 +2376,6 @@ export default function App() {
               {activeTab === 'pengiriman' && (
                 <ShippingListPage
                   store={currentStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   integrations={integrations}
                   onToggleIntegration={handleToggleIntegration}
                   onSaveConfig={handleSaveIntegrationConfig}
@@ -2393,17 +2387,6 @@ export default function App() {
               {/* TAB FALLBACK: INTEGRASI */}
               {activeTab === 'integrasi' && (
                 <PaymentListPage
-                  store={currentStore}
-                  onUpdateStore={handleUpdateStore}
-                  onNavigateBilling={() => setActiveTab('billing')}
-                  onShowNotification={addToast}
-                  onNavigateDashboard={() => setActiveTab('beranda')}
-                />
-              )}
-
-              {/* TAB 7: BILLING PLAN / LANGGANAN */}
-              {activeTab === 'billing' && (
-                <BillingPage
                   store={currentStore}
                   onUpdateStore={handleUpdateStore}
                   onShowNotification={addToast}
@@ -2455,7 +2438,6 @@ export default function App() {
                   onPublishStore={() => handlePublishStore(currentStore.id)}
                   onOpenWithdraw={WALLET_ENABLED ? () => setWithdrawModalOpen(true) : undefined}
                   onOpenShareModal={() => setIsShareModalOpen(true)}
-                  onNavigateBilling={() => setActiveTab('billing')}
                   onShowNotification={addToast}
                   onNavigateDashboard={() => setActiveTab('beranda')}
                 />
@@ -2464,6 +2446,23 @@ export default function App() {
               {/* Footer dasbor (tidak di editor layout yang memenuhi layar) */}
               {activeTab !== 'layout' && <DashboardFooter panelLabel={isEn ? 'Merchant Panel' : 'Panel Merchant'} />}
             </main>
+
+            {/* Asisten AI: berdampingan dengan konten (tidak menimpa); layar penuh hanya di HP */}
+            {agentOpen && currentStore?.id && (
+              <aside
+                className="fixed inset-0 z-[60] bg-white flex flex-col shrink-0 min-[560px]:static min-[560px]:z-auto min-[560px]:w-[280px] min-[560px]:border-l min-[560px]:border-gray-200 min-[560px]:pb-16 lg:pb-0 md:w-[320px] lg:w-[340px] xl:w-[380px] 2xl:w-[420px]"
+                aria-label={isEn ? 'AI Store Assistant' : 'Asisten AI Toko'}
+              >
+                <MerchantAgentPanel
+                  onClose={() => setAgentOpen(false)}
+                  storeId={currentStore.id}
+                  storeName={currentStore.name}
+                  onDataChanged={() => loadData(currentStore.id)}
+                  onShowToast={addToast}
+                />
+              </aside>
+            )}
+            </div>
 
             {/* Mobile Bottom Navigation */}
             <BottomNav
@@ -2594,18 +2593,6 @@ export default function App() {
         store={currentStore}
         onBalanceUpdated={() => loadData(currentStore.id)}
       />
-
-      {/* 10. Upgrade Plan Modal */}
-      <UpgradePlanModal
-        isOpen={isUpgradePlanModalOpen}
-        onClose={() => setIsUpgradePlanModalOpen(false)}
-        store={currentStore}
-        onPlanUpgraded={async (newPlan) => {
-          await loadData(currentStore.id);
-          addToast(isEn ? `Store upgraded to the ${newPlan.toUpperCase()} plan!` : `Toko berhasil di-upgrade ke Paket ${newPlan.toUpperCase()}!`);
-        }}
-      />
-
 
       {/* Global Toast Notification Container */}
       <Toast toasts={toasts} onDismiss={removeToast} />

@@ -2977,8 +2977,12 @@ export const CenterPreviewCanvas: React.FC<CenterPreviewCanvasProps> = (props) =
         return options === sec.options ? sec : { ...sec, options };
       })
     : filteredSections;
-  // Tema yang sesuai dengan bagian-bagian layout (koreksi tema aktif yang tidak sinkron).
-  const effectiveThemeId = resolveThemeForSections(props.activeThemeId, visibleSections.map((sec) => sec.id));
+  // Tema yang sesuai dengan bagian-bagian beranda (koreksi tema aktif yang tidak sinkron). Halaman
+  // lain memakai tema dari pemanggil, yang sudah dicocokkan dengan beranda.
+  const isHomepage = !props.activePage || props.activePage === 'homepage';
+  const effectiveThemeId = isHomepage
+    ? resolveThemeForSections(props.activeThemeId, visibleSections.map((sec) => sec.id))
+    : props.activeThemeId;
   return (
     <StorefrontContext.Provider value={{ storeSlug: props.store?.slug || '', storeId: props.store?.id || '' }}>
       <CenterPreviewCanvasInner {...props} sections={visibleSections} activeThemeId={effectiveThemeId} />

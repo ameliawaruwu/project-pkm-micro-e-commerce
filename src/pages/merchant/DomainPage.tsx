@@ -32,41 +32,20 @@ import {
 import { formatRupiah } from '../../utils/formatters';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Breadcrumb } from '../../components/common/Breadcrumb';
-import { billingPlanService, resolvePlanSlug, ActiveSubscriptionInfo } from '../../services/billingPlanService';
 
 interface DomainPageProps {
   store: Store;
   onUpdateStore?: (updated: Store) => void;
-  onNavigateBilling?: () => void;
   onNavigateDashboard?: () => void;
 }
 
 export const DomainPage: React.FC<DomainPageProps> = ({
   store,
   onUpdateStore,
-  onNavigateBilling,
   onNavigateDashboard,
 }) => {
   const { t, language } = useLanguage();
   const isEn = language === 'en';
-
-  const [subInfo, setSubInfo] = useState<ActiveSubscriptionInfo | null>(null);
-
-  useEffect(() => {
-    if (store?.id) {
-      billingPlanService.getActiveSubscriptionForStore(store.id).then((info) => {
-        setSubInfo(info);
-        if (info.hasActivePaidPlan && onUpdateStore && (store.plan !== info.planSlug || store.planExpiresAt !== info.expiresAt)) {
-          onUpdateStore({
-            ...store,
-            plan: info.planSlug,
-            planExpiresAt: info.expiresAt,
-            planSubscribedAt: info.subscribedAt,
-          });
-        }
-      });
-    }
-  }, [store?.id]);
 
   const [domainType, setDomainType] = useState<'random' | 'custom'>(
     store.domainType || (store.customDomain ? 'custom' : 'random')
@@ -355,7 +334,7 @@ export const DomainPage: React.FC<DomainPageProps> = ({
       setIsPaying(false);
       setAlert({
         type: 'error',
-        message: (isEn ? 'Failed to launch Midtrans checkout: ' : 'Gagal membuka pembayaran Midtrans: ') + (err?.message || ''),
+        message: (isEn ? 'Failed to open the Kroomoney payment: ' : 'Gagal membuka pembayaran Kroomoney: ') + (err?.message || ''),
       });
     }
   };
@@ -810,7 +789,7 @@ export const DomainPage: React.FC<DomainPageProps> = ({
                       </>
                     ) : (
                       <>
-                        <CreditCard className="w-4 h-4" /> {isEn ? 'Pay via Midtrans' : 'Bayar via Midtrans'}
+                        <CreditCard className="w-4 h-4" /> {isEn ? 'Pay via Kroomoney' : 'Bayar via Kroomoney'}
                       </>
                     )}
                   </button>

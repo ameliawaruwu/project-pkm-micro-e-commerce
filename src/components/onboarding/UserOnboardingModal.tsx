@@ -13,7 +13,6 @@ import {
 import { Store, User } from '../../types';
 import { storeService } from '../../services/storeService';
 import { communityService } from '../../services/communityService';
-import { billingPlanService } from '../../services/billingPlanService';
 import { UMKM_CATEGORIES } from '../../pages/merchant/SettingsPage';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -123,25 +122,6 @@ export const UserOnboardingModal: React.FC<UserOnboardingModalProps> = ({
             paymentConnected: false,
           },
         });
-      }
-
-      // Catat langganan starter (Rp 0) di database
-      try {
-        await billingPlanService.recordSubscription({
-          storeId: updatedStore.id,
-          storeName: updatedStore.name,
-          planId: 'PLN001',
-          planName: 'Paket Free (Bagi Hasil Omset)',
-          cycle: 'yearly',
-          amount: 0,
-          status: 'paid',
-          paymentMethod: 'Aktivasi Otomatis',
-          invoiceNumber: `INV-FREE-${Date.now().toString().slice(-6)}`,
-          paidAt: new Date().toISOString(),
-          expiresAt: new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString(),
-        });
-      } catch (subErr) {
-        console.warn('Subscription record warning:', subErr);
       }
 
       // Tandai onboarding selesai sepenuhnya agar modal tertutup & tidak muncul lagi

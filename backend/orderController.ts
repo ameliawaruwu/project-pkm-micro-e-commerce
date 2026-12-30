@@ -575,7 +575,6 @@ export function startOrderExpiryJob(): void {
  * Nominal tagihan yang sah untuk ID transaksi gateway, diambil dari database (bukan browser).
  * - Pesanan toko: `<order_number>` atau `<order_number>-<sufiks>` → orders.total_amount (belum lunas).
  * - Domain: `DOM-<id permintaan>-<sufiks>` / nomor invoice → domain_requests.tld_price (status approved).
- * - Langganan: order_id / invoice_number di store_subscriptions → amount (status pending).
  */
 export async function resolveBillableAmount(
   merchantOrderId: string
@@ -610,15 +609,6 @@ export async function resolveBillableAmount(
     }
     if (o.rows[0].order_status === 'cancelled') return { error: 'Pesanan ini sudah dibatalkan.', status: 409 };
     return { amount: Math.round(Number(o.rows[0].total_amount)) };
-  }
-
-  const s = await pool.query(
-    'SELECT amount, status FROM store_subscriptions WHERE order_id = $1 OR invoice_number = $1 LIMIT 1',
-    [merchantOrderId]
-  );
-  if (s.rows[0]) {
-    if (s.rows[0].status === 'paid') return { error: 'Tagihan langganan sudah lunas.', status: 409 };
-    return { amount: Math.round(Number(s.rows[0].amount)) };
   }
 
   return { error: 'Tagihan tidak ditemukan. Buat pesanan terlebih dahulu.', status: 404 };

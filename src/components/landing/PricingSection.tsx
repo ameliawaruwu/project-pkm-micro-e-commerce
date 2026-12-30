@@ -67,7 +67,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   <div className="w-4.5 h-4.5 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center shrink-0">
                     <X className="w-3 h-3" />
                   </div>
-                  <span className="line-through">Tanpa Checkout Midtrans</span>
+                  <span className="line-through">Tanpa Checkout Kroomoney</span>
                 </div>
                 <div className="flex items-center gap-2 text-[#857C76]">
                   <div className="w-4.5 h-4.5 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center shrink-0">
@@ -133,7 +133,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   <div className="w-4.5 h-4.5 rounded-full bg-[#F5E8EA] text-[#66000E] border border-[#E8DDDE] flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3" />
                   </div>
-                  <span className="font-semibold">Checkout Midtrans (QRIS &amp; VA)</span>
+                  <span className="font-semibold">Checkout Kroomoney (QRIS &amp; VA)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-4.5 h-4.5 rounded-full bg-[#F5E8EA] text-[#66000E] border border-[#E8DDDE] flex items-center justify-center shrink-0">
@@ -214,7 +214,7 @@ export const PricingSection: React.FC<PricingSectionProps> = ({
                   <div className="w-4.5 h-4.5 rounded-full bg-[#66000E] text-white flex items-center justify-center shrink-0">
                     <Check className="w-3 h-3" />
                   </div>
-                  <span>Full Midtrans (QRIS, VA Bank, E-Wallet)</span>
+                  <span>Full Kroomoney (QRIS, VA Bank, E-Wallet)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-4.5 h-4.5 rounded-full bg-[#66000E] text-white flex items-center justify-center shrink-0">

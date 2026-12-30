@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, CreditCard, ExternalLink, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
@@ -11,9 +11,13 @@ import {
 
 const rupiah = (n: number) => `Rp ${Math.round(n || 0).toLocaleString('id-ID')}`;
 
-/** Muat daftar metode Kroomoney untuk nominal / ID tagihan (dibatasi ulang bila nominal berubah). */
-export function useKroomoneyMethods(params: { amount?: number; id?: string; enabled?: boolean }) {
-  const { amount, id, enabled = true } = params;
+/**
+ * Muat daftar metode Kroomoney untuk nominal / ID tagihan (dibatasi ulang bila nominal berubah).
+ * `exclude`: kode metode yang dinonaktifkan toko (disembunyikan dari pembeli; server juga menolaknya).
+ */
+export function useKroomoneyMethods(params: { amount?: number; id?: string; enabled?: boolean; exclude?: string[] }) {
+  const { amount, id, enabled = true, exclude } = params;
+  const excludeKey = (exclude || []).join(',');
   const [methods, setMethods] = useState<KroomoneyMethod[]>([]);
   const [methodRequired, setMethodRequired] = useState(true);
   const [sandbox, setSandbox] = useState(false);
@@ -48,7 +52,13 @@ export function useKroomoneyMethods(params: { amount?: number; id?: string; enab
     };
   }, [amount, id, enabled, reloadKey]);
 
-  return { methods, methodRequired, sandbox, loading, error, reload: () => setReloadKey((k) => k + 1) };
+  const visibleMethods = useMemo(() => {
+    if (!excludeKey) return methods;
+    const hidden = new Set(excludeKey.split(','));
+    return methods.filter((m) => !hidden.has(m.code));
+  }, [methods, excludeKey]);
+
+  return { methods: visibleMethods, methodRequired, sandbox, loading, error, reload: () => setReloadKey((k) => k + 1) };
 }
 
 interface MethodPickerProps {

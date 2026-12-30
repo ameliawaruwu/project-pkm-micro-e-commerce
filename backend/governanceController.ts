@@ -149,13 +149,12 @@ class DecisionError extends Error {
 // ---------------------------------------------------------------------------
 // Antrean persetujuan
 // ---------------------------------------------------------------------------
-export type QueueType = 'domain_request' | 'domain_payment' | 'subscription' | 'ticket' | 'withdrawal' | 'join_request' | 'agent_proposal';
+export type QueueType = 'domain_request' | 'domain_payment' | 'ticket' | 'withdrawal' | 'join_request' | 'agent_proposal';
 export type QueueAction = 'approve' | 'reject' | 'progress';
 
 const SLA_HOURS: Record<QueueType, number> = {
   domain_request: 48,
   domain_payment: 24,
-  subscription: 24,
   ticket: 72,
   withdrawal: 72,
   join_request: 72,
@@ -221,15 +220,6 @@ export async function listApprovals(scope: GovScope): Promise<QueueItem[]> {
       const data = { domain: `${r.requested_domain || ''}${r.tld || ''}`, price: Number(r.tld_price || 0) };
       if (r.status === 'pending') items.push(item('domain_request', r, ['approve', 'reject'], data, { link: 'domain-requests' }));
       else items.push(item('domain_payment', r, ['approve', 'reject'], data, { link: 'domain-requests' }));
-    }
-
-    const subs = await pool.query(
-      `SELECT ss.id, ss.store_id, s.name AS store_name, s.community_id, ss.plan_name, ss.cycle, ss.amount, ss.created_at
-         FROM store_subscriptions ss LEFT JOIN stores s ON s.id = ss.store_id
-        WHERE ss.status = 'pending' ORDER BY ss.created_at ASC LIMIT 100`
-    );
-    for (const r of subs.rows) {
-      items.push(item('subscription', r, ['approve', 'reject'], { plan: r.plan_name, cycle: r.cycle, amount: Number(r.amount || 0) }));
     }
 
     const tix = await pool.query(
@@ -314,9 +304,6 @@ const AGENT_QUEUE_DECISIONS: Record<string, QueueAction[]> = {
   withdrawal: ['reject'],
   ticket: ['approve'],
 };
-const NO_DEPS: Deps = {
-  confirmSubscriptionPayment: async () => ({ paid: false, message: 'Tidak tersedia lewat usulan agen.' }),
-};
 export type ProposalAction = (typeof PROPOSAL_ACTIONS)[number];
 
 /** Patch cache permintaan domain di theme_settings.domainRequest (dipakai UI merchant lama). */
@@ -333,12 +320,7 @@ async function syncDomainCache(client: any, requestId: string, storeId: string, 
 
 type DecideResult = { status: string; connectDomain?: { storeId: string; hostname: string } };
 
-type Deps = {
-  /** Verifikasi pembayaran paket ke payment gateway (server.ts). */
-  confirmSubscriptionPayment: (subscriptionId: string) => Promise<{ paid: boolean; message?: string }>;
-};
-
-async function decide(scope: GovScope, type: QueueType, id: string, action: QueueAction, reason: string, deps: Deps): Promise<DecideResult> {
+async function decide(scope: GovScope, type: QueueType, id: string, action: QueueAction, reason: string): Promise<DecideResult> {
   const actor = scope.user.id;
   const needAdmin = () => {
     if (!scope.isAdmin) throw new DecisionError(403, 'forbidden', 'Hanya super admin.');
@@ -398,25 +380,6 @@ async function decide(scope: GovScope, type: QueueType, id: string, action: Queu
         );
         if (!r.rows[0]) throw new DecisionError(409, 'not_pending', 'Bukti pembayaran sudah diproses.');
         return { status: 'proof_rejected' };
-      });
-    }
-
-    case 'subscription': {
-      needAdmin();
-      if (action === 'approve') {
-        // Lunas hanya bila payment gateway menyatakan lunas (server memeriksa sendiri).
-        const sub = await pool.query(`SELECT store_id FROM store_subscriptions WHERE id = $1 AND status = 'pending'`, [id]);
-        if (!sub.rows[0]) throw new DecisionError(409, 'not_pending', 'Tagihan sudah diproses.');
-        const out = await deps.confirmSubscriptionPayment(id);
-        if (!out.paid) throw new DecisionError(409, 'gateway_unpaid', out.message || 'Pembayaran belum lunas di payment gateway.');
-        await writeAudit(scope, 'subscription.verified', 'subscription', id, sub.rows[0].store_id, reason, { status: 'paid' });
-        return { status: 'paid' };
-      }
-      if (action !== 'reject') throw new DecisionError(400, 'invalid_action', 'Aksi tidak valid.');
-      return withAuditTx(actor, reason, 'queue', async (c) => {
-        const r = await c.query(`UPDATE store_subscriptions SET status = 'failed' WHERE id = $1 AND status = 'pending' RETURNING id`, [id]);
-        if (!r.rows[0]) throw new DecisionError(409, 'not_pending', 'Tagihan sudah diproses.');
-        return { status: 'failed' };
       });
     }
 
@@ -528,7 +491,7 @@ async function decideProposal(scope: GovScope, id: string, action: QueueAction, 
       if (!AGENT_QUEUE_DECISIONS[qt]?.includes(decision) || !/^[A-Za-z0-9_-]{1,80}$/.test(itemId) || note.length < 5) {
         throw new DecisionError(400, 'invalid_action', 'Isi usulan tidak valid.');
       }
-      const out = await decide(scope, qt, itemId, decision, note, NO_DEPS);
+      const out = await decide(scope, qt, itemId, decision, note);
       await withAuditTx(actor, reason, 'agent', async (c) => {
         await c.query(
           `UPDATE admin_agent_proposals SET status = 'executed', decided_by = $2, decided_at = now(), decision_reason = $3, result = $4::jsonb
@@ -728,12 +691,12 @@ export async function getStoreMetrics(storeId: string, days: number) {
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
-const QUEUE_TYPES = new Set<QueueType>(['domain_request', 'domain_payment', 'subscription', 'ticket', 'withdrawal', 'join_request', 'agent_proposal']);
+const QUEUE_TYPES = new Set<QueueType>(['domain_request', 'domain_payment', 'ticket', 'withdrawal', 'join_request', 'agent_proposal']);
 const QUEUE_ACTIONS = new Set<QueueAction>(['approve', 'reject', 'progress']);
 const AUDIT_ACTION_RE = /^[a-z_]{1,40}(\.[a-z_]{0,40})?$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export function createGovernanceRouter(deps: Deps, agentHandler: (req: Request, res: Response) => Promise<unknown>) {
+export function createGovernanceRouter(agentHandler: (req: Request, res: Response) => Promise<unknown>) {
   const router = Router();
 
   router.get('/audit', async (req: Request, res: Response) => {
@@ -834,7 +797,7 @@ export function createGovernanceRouter(deps: Deps, agentHandler: (req: Request, 
     }
     if (reason.length < 5 || reason.length > 1000) return fail(res, 400, 'reason_required', 'Alasan wajib diisi (5–1000 karakter).');
     try {
-      const out = await decide(scope, type, id, decision, reason, deps);
+      const out = await decide(scope, type, id, decision, reason);
       return res.json({ success: true, ...out });
     } catch (err: any) {
       if (err instanceof DecisionError) return fail(res, err.status, err.code, err.message);

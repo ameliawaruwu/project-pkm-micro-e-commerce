@@ -315,6 +315,8 @@ export interface StorePaymentConfig {
   manualInstructions?: string;
   enablePaymentGateway: boolean;
   gatewayProvider?: 'midtrans' | 'duitku';
+  /** Kode metode Kroomoney yang dinonaktifkan toko (metode lain aktif). */
+  disabledGatewayMethods?: string[];
 }
 
 export interface Store {
@@ -582,7 +584,6 @@ export type MerchantTab =
   | 'domain'
   | 'pembayaran'
   | 'pengiriman'
-  | 'billing'
   | 'pengaturan'
   | 'profil'
   | 'integrasi'
@@ -688,23 +689,6 @@ export interface PlatformSettings {
   domainQrisUrl?: string;
 }
 
-export interface BillingPlan {
-  id: string;
-  name: string;
-  slug: string;
-  tagline: string;
-  priceMonthly: number;
-  priceYearly: number;
-  hostingPriceYearly?: number;
-  cmsPriceYearly?: number;
-  badge?: string;
-  features: string[];
-  isActive: boolean;
-  sortOrder: number;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
 export interface Community {
   id: string;
   name: string;
@@ -741,19 +725,3 @@ export interface CommunityTurnoverInvoice {
   createdAt: string;
 }
 
-export interface BillingSubscription {
-  id: string;
-  storeId: string;
-  storeName?: string;
-  planId: string;
-  planName: string;
-  cycle: 'monthly' | 'yearly';
-  amount: number;
-  status: 'paid' | 'pending' | 'expired' | 'failed' | 'cancelled';
-  orderId?: string;
-  paymentMethod: string;
-  invoiceNumber: string;
-  paidAt: string;
-  expiresAt?: string;
-  createdAt: string;
-}

@@ -3,7 +3,7 @@ import { Store, Product } from '../types';
 import { getStoreSectionsForPage, getLayoutLogoUrl } from '../utils/layoutConstants';
 import { CenterPreviewCanvas } from '../components/layout-editor/CenterPreviewCanvas';
 import { THEME_DATA_MAP } from './themeData';
-import { normalizeThemeId } from './ThemeRegistry';
+import { resolveThemeForSections } from './sectionResolver';
 import { useCmsStore } from '../cms/useCmsStore';
 import { filterRealProducts } from '../utils/demoProducts';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -143,7 +143,12 @@ export const ThemeRenderer: React.FC<ThemeRendererProps> = ({ store, products: a
   }
 
   const rawThemeId = (store.layoutSettings as any)?.activeThemeId || store.layoutSettings?.themeStyle || 'minimalist';
-  const activeThemeId = normalizeThemeId(rawThemeId);
+  // Satu tema untuk semua halaman, dicocokkan dengan bagian beranda. Halaman lain (Katalog, Produk,
+  // Checkout) hanya berisi bagian umum sehingga tidak bisa mengoreksi tema yang salah tersimpan.
+  const activeThemeId = resolveThemeForSections(
+    rawThemeId,
+    getStoreSectionsForPage(store.layoutSettings, 'homepage').map((s) => s.id)
+  );
   const themeData = THEME_DATA_MAP[activeThemeId] || THEME_DATA_MAP['minimalist'];
 
   // Storefront publik & pratinjau hanya menampilkan produk asli toko (dari menu Produk).
