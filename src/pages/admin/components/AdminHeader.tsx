@@ -17,6 +17,8 @@ interface AdminHeaderProps {
   onNotificationNavigate?: (link: string, storeId: string | null, notification?: AppNotification) => void;
   /** Panel Asisten AI di sisi kanan. */
   assistantOpen?: boolean;
+  /** Nama asisten di tombol header (default: Asisten AI). */
+  assistantLabel?: string;
   onToggleAssistant?: () => void;
 }
 
@@ -30,6 +32,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   onOpenProfile,
   onNotificationNavigate,
   assistantOpen = false,
+  assistantLabel = language === 'en' ? 'AI Assistant' : 'Asisten AI',
   onToggleAssistant,
 }) => {
   const initials = (activeAdminName || 'A')
@@ -53,18 +56,18 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             type="button"
             onClick={onToggleAssistant}
             aria-pressed={assistantOpen}
-            aria-label={language === 'en' ? 'AI Assistant' : 'Asisten AI'}
+            aria-label={assistantLabel}
             title={
               assistantOpen
-                ? language === 'en' ? 'Close AI Assistant' : 'Tutup Asisten AI'
-                : language === 'en' ? 'Open AI Assistant' : 'Buka Asisten AI'
+                ? `${language === 'en' ? 'Close' : 'Tutup'} ${assistantLabel}`
+                : `${language === 'en' ? 'Open' : 'Buka'} ${assistantLabel}`
             }
             className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer min-h-[32px] ${
               assistantOpen ? 'bg-[#66000E] text-white' : 'text-[#66000E] hover:bg-[#66000E]/5 border border-[#66000E]/20'
             }`}
           >
             <Bot className="w-4 h-4" />
-            <span className="hidden sm:inline">{language === 'en' ? 'AI Assistant' : 'Asisten AI'}</span>
+            <span className="hidden sm:inline">{assistantLabel}</span>
           </button>
         )}
 

@@ -1,10 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { ShoppingBag, X, Trash2, Maximize2 } from 'lucide-react';
 import { AdminTab } from '../types';
 import { ShoppingAssistantChat } from './ShoppingAssistantChat';
 
 interface Props {
-  open: boolean;
   onClose: () => void;
   isEn: boolean;
   language: 'id' | 'en';
@@ -16,34 +15,22 @@ interface Props {
 }
 
 /**
- * Asisten Belanja sebagai panel geser dari kanan (slide-over), bisa dibuka dari halaman
- * sub-admin mana pun tanpa meninggalkan halaman. Riwayat chat sama dengan halaman penuh.
+ * Asisten Belanja sebagai panel kanan yang berdampingan dengan konten (model sama dengan Asisten AI
+ * Pengelola): di layar lebar tidak menutupi halaman, dibuka/ditutup dari header admin.
+ * Riwayat chat sama dengan halaman penuh.
  */
-export const ShoppingAssistantPanel: React.FC<Props> = ({ open, onClose, isEn, language, canCurate, userId, communityName, onNavigate }) => {
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    panelRef.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+export const ShoppingAssistantPanel: React.FC<Props> = ({ onClose, isEn, language, canCurate, userId, communityName, onNavigate }) => {
+  // Di bawah breakpoint lg panel melayang di atas halaman, jadi ditutup agar menu tujuan terlihat.
+  const closeIfOverlay = () => {
+    if (!window.matchMedia('(min-width: 1024px)').matches) onClose();
+  };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-gray-900/30 backdrop-blur-xs" onClick={onClose} role="presentation" />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="shopping-assistant-panel-title"
-        className="relative h-full w-full sm:w-[440px] bg-white shadow-2xl border-l border-gray-200 flex flex-col animate-in slide-in-from-right duration-200"
-      >
+    <aside
+      aria-labelledby="shopping-assistant-panel-title"
+      className="fixed inset-0 z-40 bg-white flex flex-col sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[400px] sm:shadow-2xl sm:border-l sm:border-gray-200 lg:static lg:z-auto lg:shadow-none lg:w-[380px] xl:w-[420px] shrink-0"
+    >
+      <div className="flex flex-col h-full min-h-0 font-poppins">
         <ShoppingAssistantChat
           isEn={isEn}
           language={language}
@@ -51,9 +38,9 @@ export const ShoppingAssistantPanel: React.FC<Props> = ({ open, onClose, isEn, l
           userId={userId}
           onNavigate={onNavigate}
           variant="panel"
-          onProposalApplied={onClose}
+          onProposalApplied={closeIfOverlay}
           renderToolbar={({ hasMessages, clear }) => (
-            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#E5E0DD] shrink-0">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-200 shrink-0">
               <div className="min-w-0">
                 <h2 id="shopping-assistant-panel-title" className="text-sm font-semibold text-[#1F1F1F] flex items-center gap-2">
                   <ShoppingBag className="w-4 h-4 text-[#66000E] shrink-0" />
@@ -96,6 +83,6 @@ export const ShoppingAssistantPanel: React.FC<Props> = ({ open, onClose, isEn, l
           )}
         />
       </div>
-    </div>
+    </aside>
   );
 };

@@ -15,7 +15,7 @@ import { ProductFixCard } from './ProductFixCard';
 
 /**
  * Isi chat Asisten Belanja Komunitas (Modul Komunitas). Dipakai halaman penuh
- * (tab "Asisten Belanja") dan panel geser (slide-over) dengan riwayat yang sama.
+ * (tab "Asisten Belanja") dan panel kanan dengan riwayat yang sama.
  */
 export interface ShoppingAssistantChatProps {
   isEn: boolean;
@@ -176,9 +176,9 @@ export const ShoppingAssistantChat: React.FC<ShoppingAssistantChatProps> = ({
                 ? (isEn ? 'Ask about product quality and curation. Try:' : 'Tanyakan kualitas produk dan kurasi. Coba:')
                 : (isEn ? 'Ask for shopping recommendations. Try:' : 'Minta rekomendasi belanja. Coba:')}
             </p>
-            <div className="flex flex-col items-center gap-2">
+            <div className={`flex flex-col gap-2 ${variant === 'panel' ? 'items-stretch' : 'items-center'}`}>
               {suggestions.map((s) => (
-                <button key={s} onClick={() => send(s)} className="text-xs px-3 py-1.5 rounded-full border border-gray-200 hover:bg-gray-50 text-gray-700 cursor-pointer">
+                <button key={s} onClick={() => send(s)} className={`text-xs px-3 py-1.5 border border-gray-200 hover:bg-gray-50 text-gray-700 cursor-pointer ${variant === 'panel' ? 'rounded-xl text-left' : 'rounded-full'}`}>
                   {s}
                 </button>
               ))}

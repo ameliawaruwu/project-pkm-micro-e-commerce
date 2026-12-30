@@ -220,8 +220,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isAssistantPanelOpen, setIsAssistantPanelOpen] = useState(false);
-  const closeAssistantPanel = React.useCallback(() => setIsAssistantPanelOpen(false), []);
+  // Modul Komunitas: panel kanan Asisten Belanja untuk kedua sub-admin (status buka diingat seperti panel super admin).
+  const [isAssistantPanelOpen, setIsAssistantPanelOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('lapakq_community_assistant_open') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('lapakq_community_assistant_open', isAssistantPanelOpen ? '1' : '0');
+    } catch {}
+  }, [isAssistantPanelOpen]);
+  // Disembunyikan di halaman penuh Asisten Belanja agar chat tidak tampil dua kali.
+  const canUseAssistantPanel = (isSubAdminUmum || isSubAdminProduk) && activeTab !== 'shopping-assistant';
   // Modul Komunitas: postingan Portal yang dibuka dari notifikasi (data.post_id).
   const [portalFocusPostId, setPortalFocusPostId] = useState<string | null>(null);
   const activeAdminName =
@@ -873,8 +886,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           activeAdminEmail={activeAdminEmail}
           activeAdminAvatar={activeAdminAvatar}
           onOpenProfile={() => setIsProfileModalOpen(true)}
-          assistantOpen={assistantOpen}
-          onToggleAssistant={isSubAdmin ? undefined : () => setAssistantOpen((v) => !v)}
+          assistantOpen={isSubAdmin ? isAssistantPanelOpen : assistantOpen}
+          assistantLabel={isSubAdmin ? (isEn ? 'Shopping Assistant' : 'Asisten Belanja') : undefined}
+          onToggleAssistant={
+            !isSubAdmin
+              ? () => setAssistantOpen((v) => !v)
+              : canUseAssistantPanel
+              ? () => setIsAssistantPanelOpen((v) => !v)
+              : undefined
+          }
           onNotificationNavigate={(link, _storeId, notification) => {
             if (link === 'analytics') return selectTab('overview');
             const target = navItems.find((item) => item.id === link);
@@ -1168,33 +1188,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             />
           </aside>
         )}
+
+        {/* MODUL KOMUNITAS: Asisten Belanja berdampingan dengan konten untuk kedua sub-admin */}
+        {canUseAssistantPanel && isAssistantPanelOpen && (
+          <ShoppingAssistantPanel
+            onClose={() => setIsAssistantPanelOpen(false)}
+            isEn={isEn}
+            language={isEn ? 'en' : 'id'}
+            canCurate={isSubAdminProduk && !isSubAdminUmum}
+            userId={loggedInUser?.id}
+            communityName={loggedInUser?.communityName}
+            onNavigate={selectTab}
+          />
+        )}
         </div>
       </div>
-
-      {/* MODUL KOMUNITAS: Asisten Belanja sebagai panel geser untuk kedua sub-admin */}
-      {(isSubAdminUmum || isSubAdminProduk) && activeTab !== 'shopping-assistant' && !isAssistantPanelOpen && (
-        <button
-          type="button"
-          onClick={() => setIsAssistantPanelOpen(true)}
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-full bg-[#66000E] hover:bg-[#4d000a] text-white text-xs font-semibold shadow-lg cursor-pointer transition"
-          aria-label={isEn ? 'Open Shopping Assistant' : 'Buka Asisten Belanja'}
-        >
-          <Bot className="w-4 h-4" />
-          {isEn ? 'Shopping Assistant' : 'Asisten Belanja'}
-        </button>
-      )}
-      {(isSubAdminUmum || isSubAdminProduk) && (
-        <ShoppingAssistantPanel
-          open={isAssistantPanelOpen && activeTab !== 'shopping-assistant'}
-          onClose={closeAssistantPanel}
-          isEn={isEn}
-          language={isEn ? 'en' : 'id'}
-          canCurate={isSubAdminProduk && !isSubAdminUmum}
-          userId={loggedInUser?.id}
-          communityName={loggedInUser?.communityName}
-          onNavigate={selectTab}
-        />
-      )}
 
       {/* MODAL PENGATURAN PROFIL ADMIN */}
       <ProfileSettingsModal
